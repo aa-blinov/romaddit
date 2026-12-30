@@ -36,7 +36,7 @@ A user supplies an `arm64-v8a` Reddit `.apk` or `.apkm` bundle in `work/` and ru
 - Skip Play Integrity: stubs local device attestation and device-token lookup, and relays the stock email/password form through a user-owned Reddit "script" OAuth2 app so login succeeds on self-signed builds without Play Integrity or reCAPTCHA Enterprise.
 - In-app settings dialog: pure Android framework `AlertDialog` with dark/light theme awareness, live session counters, disclaimer, and task restart.
 - Supported environment: Android 10+ (`minSdk 29`), `arm64-v8a`, verified on Reddit `2026.49.0` (`versionCode 2649050`) on Android 15 emulator. Other Reddit versions require passing `--verify-anchors` before patching.
-- One-time setup: create a personal Reddit "script" app at `reddit.com/prefs/apps` (`http://localhost:8080` redirect) and paste its client ID and secret in the Romaddit settings dialog. Credentials stay in local `romaddit_prefs`; official Reddit API terms apply to script apps.
+- Zero-setup distribution: the maintainer runs `./scripts/setup-oauth.sh` once (personal Reddit "script" app at `reddit.com/prefs/apps`, `http://localhost:8080` redirect) and bakes the credentials into the APK via gitignored `work/oauth.properties`. End users install the APK and sign in with email/username and password without any configuration. Official Reddit API terms apply to script apps.
 - Verification scope: the OAuth relay and host session handoff were verified end-to-end on Android 15 against a local mock Reddit API (`POST /api/v1/access_token`, `GET /api/v1/me`, synthetic `LoginSuccess` and `AccessTokenSuccess`), confirming the host issues authenticated `gql.reddit.com` calls with the relayed bearer token. Live account credentials and real feed content are supplied by the user.
 - Release artifacts are self-signed (`CN=Romaddit Release`); the repository does not redistribute Reddit's proprietary APK.
 
@@ -47,7 +47,7 @@ The name is Romaddit everywhere. Visual identity uses the generated orange-red s
 ## Evidence on Hand
 
 - `work/app-settings-raw.png` (exported to `site/assets/app-settings.png` and `.webp`) captures the live `SettingsDialog` rendered inside patched Reddit `2026.49.0` on Android 15 (`romagram_api35`, SwiftShader).
-- Emulator run verified on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: 2a0c4fd6c7df04130402db773a9d43b1f2c2459fcc8b5a74b5898bc81a49b864`):
+- Emulator run verified on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: 5a308039b2cb475edfda58a1f6bbc0cc8f523d18da0b9fdb9af9bed9beafcdf4`):
   - `adb install -r` completed in `319 ms` over stock Reddit and `10.6 s` for the current incremental update.
   - Cold start: `TotalTime=1114 ms`, `WaitTime=1128 ms` (down from `2656 ms` prior to eliminating host `kotlin-stdlib` mismatches).
   - Hot start: `TotalTime=100 ms`, `WaitTime=106 ms`.

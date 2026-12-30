@@ -20,8 +20,8 @@ object ScriptAuthRelay {
 
     @JvmStatic
     fun isConfigured(): Boolean {
-        val id = RomadditPrefs.scriptClientId
-        val secret = RomadditPrefs.scriptClientSecret
+        val id = RomadditPrefs.effectiveScriptClientId()
+        val secret = RomadditPrefs.effectiveScriptClientSecret()
         return id.isNotEmpty() && secret.isNotEmpty() && RomadditPrefs.cachedBypassPlayIntegrity
     }
 

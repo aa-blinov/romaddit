@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Email-Only Login` toggle and `AuthButtonFilter` hiding Google, Phone, Apple, and Passkey sign-in options across Reddit welcome/auth sheets and `AuthActivityKt` while preserving Email/Username and Magic Link login.
 - Added `sso_button_group` (`gwg0.k`) and `auth_sso_button` (`tvg0.b`) structural anchors in `:patcher`.
 - `Skip Play Integrity` toggle (8th default-true toggle) and `device_token_repository` / `attestation_scheduler` / `login_request_v2` structural anchors stubbing local attestation and relaying the stock email/password form through a user-owned Reddit "script" OAuth2 app (now 16 anchors / 17 hook sites).
-- In-app OAuth client ID / client secret fields in `SettingsDialog` plus `ScriptAuthRelay` / `ScriptAuthClient` / `ScriptAuthInterceptor` returning synthetic `LoginSuccess` and `AccessTokenSuccess` responses to `RedditSessionManager`.
+- `ScriptAuthRelay` / `ScriptAuthClient` / `ScriptAuthInterceptor` returning synthetic `LoginSuccess` and `AccessTokenSuccess` responses to `RedditSessionManager`, with launcher-supplied script credentials embedded at build time via `scripts/setup-oauth.sh` + `work/oauth.properties` (gitignored) for zero-setup end-user installs, plus optional in-app override fields.
 
 ### Verified
 - Android 15 emulator (`romagram_api35`) run on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: 2a0c4fd6c7df04130402db773a9d43b1f2c2459fcc8b5a74b5898bc81a49b864`): `16/16` anchors `EXACT_UNIQUE`, `17/17` hooks applied, `0` collisions, `Missing host ABI refs: 0/0`, `attestation=2` on launch, and email-only login confirmed on both `IntroductionActivity` and `AuthActivityKt`.

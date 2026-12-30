@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,6 +15,23 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+
+        // Optional maintainer-supplied Reddit "script" app credentials for
+        // zero-setup OAuth login. Stored in work/oauth.properties (gitignored)
+        // or ROMADDIT_SCRIPT_CLIENT_ID / ROMADDIT_SCRIPT_CLIENT_SECRET env vars.
+        val oauthProps = Properties()
+        val oauthFile = rootProject.file("work/oauth.properties")
+        if (oauthFile.isFile) {
+            oauthFile.inputStream().use { oauthProps.load(it) }
+        }
+        val embeddedId = System.getenv("ROMADDIT_SCRIPT_CLIENT_ID")
+            ?: oauthProps.getProperty("script_client_id", "")
+        val embeddedSecret = System.getenv("ROMADDIT_SCRIPT_CLIENT_SECRET")
+            ?: oauthProps.getProperty("script_client_secret", "")
+        fun escapeKotlin(value: String): String =
+            value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "")
+        buildConfigField("String", "SCRIPT_CLIENT_ID", "\"${escapeKotlin(embeddedId)}\"")
+        buildConfigField("String", "SCRIPT_CLIENT_SECRET", "\"${escapeKotlin(embeddedSecret)}\"")
     }
 
     buildFeatures {

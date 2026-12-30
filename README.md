@@ -33,15 +33,20 @@ Tested on `romagram_api35` (API 35, `arm64-v8a`, software SwiftShader) with Redd
 - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: only `Use Email or Username`, `Email Me a Login Link`, and `Forgot password?` remain
 - Build integrity: `16/16` structural anchors `EXACT_UNIQUE`, `17/17` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
 
-### One-time OAuth login setup
+### Zero-setup login (for anyone installing the APK)
 
-The stock Email/Username + Password form stays unchanged. `Skip Play Integrity` routes those credentials through Reddit's official OAuth2 password grant for a user-owned **script** app, so Play Integrity and reCAPTCHA Enterprise are never involved.
+The stock Email/Username + Password form stays unchanged. `Skip Play Integrity` routes those credentials through Reddit's official OAuth2 password grant, so Play Integrity and reCAPTCHA Enterprise are never involved and end users configure nothing.
 
-1. Open `https://www.reddit.com/prefs/apps` while logged in on any browser, click **create another app**, choose **script**, set redirect URI to `http://localhost:8080`, and note the `client ID` and `secret`.
-2. In Reddit open the Romaddit settings panel (floating `Romaddit` pill or `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`), paste both values into **OAuth login (one-time setup)** and tap **Apply & Restart**.
-3. Sign in with your Reddit email/username and password as usual. Romaddit exchanges them via `POST /api/v1/access_token` with your script credentials, resolves `GET /api/v1/me`, and feeds synthetic `LoginSuccess` / `AccessTokenSuccess` responses into Reddit's own `RedditSessionManager`.
+The APK builder embeds a maintainer-supplied Reddit **script** app client ID/secret at build time (gitignored `work/oauth.properties`, never in the repo):
 
-Credentials are stored in `romaddit_prefs` on your device only; no third-party server is contacted. Reddit's official API terms apply to script apps (personal, low-volume use). Authenticated feed scrolling and comment-thread ad counters were verified against a local mock Reddit API endpoint; real account credentials are supplied by the user at runtime.
+```bash
+./scripts/setup-oauth.sh      # once: create a 'script' app at reddit.com/prefs/apps (redirect http://localhost:8080)
+./scripts/build-patched.sh    # bakes the credentials into the APK
+```
+
+Distribution: anyone who installs the resulting APK just enters their Reddit email/username and password and uses the app. No root, no Xposed, no per-user API setup. Credentials are also overridable in the in-app settings panel when the APK was built without embedded defaults.
+
+Reddit's official API terms apply to script apps (personal, low-volume use). The OAuth relay and host session handoff were verified against a local mock Reddit API endpoint, including the embedded-credentials path; real account credentials are supplied by each user at runtime.
 
 ## Quick start
 

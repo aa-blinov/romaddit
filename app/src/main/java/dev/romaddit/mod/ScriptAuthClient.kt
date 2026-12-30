@@ -18,8 +18,8 @@ object ScriptAuthClient {
     fun exchange(identifier: String?, password: String?): ScriptAuthRelay.Token? {
         if (identifier == null || password == null || identifier.isEmpty() || password.isEmpty()) return null
         val base = RomadditPrefs.scriptBaseUrl
-        val id = RomadditPrefs.scriptClientId
-        val secret = RomadditPrefs.scriptClientSecret
+        val id = RomadditPrefs.effectiveScriptClientId()
+        val secret = RomadditPrefs.effectiveScriptClientSecret()
         if (id.isEmpty() || secret.isEmpty()) return null
 
         val form = (ScriptAuthRelay.buildTokenForm(identifier, password) as java.lang.String)

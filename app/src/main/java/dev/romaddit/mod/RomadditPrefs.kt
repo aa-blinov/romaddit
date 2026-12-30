@@ -155,6 +155,21 @@ object RomadditPrefs {
     }
 
     @JvmStatic
+    fun effectiveScriptClientId(): String {
+        return if (scriptClientId.isEmpty()) BuildConfig.SCRIPT_CLIENT_ID else scriptClientId
+    }
+
+    @JvmStatic
+    fun effectiveScriptClientSecret(): String {
+        return if (scriptClientSecret.isEmpty()) BuildConfig.SCRIPT_CLIENT_SECRET else scriptClientSecret
+    }
+
+    @JvmStatic
+    fun hasEmbeddedScriptAuth(): Boolean {
+        return BuildConfig.SCRIPT_CLIENT_ID.isNotEmpty() && BuildConfig.SCRIPT_CLIENT_SECRET.isNotEmpty()
+    }
+
+    @JvmStatic
     fun setScriptAuth(clientId: String, clientSecret: String, baseUrl: String = DEFAULT_SCRIPT_BASE_URL) {
         val jId = (clientId as java.lang.String).trim() as java.lang.String
         val jSecret = (clientSecret as java.lang.String).trim() as java.lang.String
