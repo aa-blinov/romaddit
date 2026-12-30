@@ -82,7 +82,7 @@ See [docs/build.md](docs/build.md) for prerequisites and anchor verification com
 - [SECURITY.md](SECURITY.md) - Vulnerability reporting policy
 - [AGENTS.md](AGENTS.md) - Agent context and known engineering traps
 
-## Checks
+## Development
 
 ```bash
 # Runtime payload and bytecode patcher tests + R8 payload build
@@ -98,3 +98,7 @@ uv run python -m unittest discover -s tests -v
 ## Disclaimer
 
 Romaddit is an independent, self-signed community project and is not affiliated with, endorsed by, or sponsored by Reddit, Inc. or Google. Android will show an unknown developer warning during installation because patched APKs are signed with your local release key (`CN=Romaddit Release`). Modifying the Reddit app may violate Reddit's Terms of Service and carries risk of temporary restrictions or permanent account suspension; test with a secondary account first. Provided as-is under the [MIT License](LICENSE) without warranty.
+
+## License
+
+Released under the [MIT License](LICENSE).
