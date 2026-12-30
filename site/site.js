@@ -84,7 +84,7 @@
       fRedgifsT: "Redgifs Audio",
       fRedgifsD: "Auto-picks HD on Wi-Fi and SD on cellular with dual HD+SD cache, smart native prefetch rewriting, and configurable download quality.",
       fRefreshT: "120+ Hz Refresh Rate",
-      fRefreshD: "Choose Max Hz, balanced 90 Hz, or System mode, plus an independent toggle stopping Media3 Surface.setFrameRate drops during autoplay.",",
+      fRefreshD: "Choose Max Hz, balanced 90 Hz, or System mode, plus an independent toggle stopping Media3 Surface.setFrameRate drops during autoplay.",
       fSettingsT: "In-App Settings Menu",
       fSettingsD: "Grouped EN/RU dialog at the top of Reddit Settings with 3 quick presets (Default, Data Saver, Max Quality), 16 toggles, 4 selectors, cache clear, and reset.",
       fCountersT: "Live Session Counters",

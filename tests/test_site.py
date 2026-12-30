@@ -1,5 +1,7 @@
 import json
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -35,6 +37,17 @@ def js_language_keys(lang):
 
 
 class LandingPageTests(unittest.TestCase):
+    def test_site_js_has_valid_syntax(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        result = subprocess.run(
+            [node, "--check", str(SITE / "site.js")],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
     def test_required_files_and_assets_exist(self):
         for rel in [
             "index.html",
