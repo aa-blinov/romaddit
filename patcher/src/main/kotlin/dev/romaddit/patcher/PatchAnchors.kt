@@ -51,6 +51,7 @@ object PatchAnchors {
     const val DEVICE_TOKEN_REPOSITORY = "Lcom/reddit/auth/core/accesstoken/attestation/repository/b;"
     const val ATTESTATION_SCHEDULER = "Lcom/reddit/auth/core/accesstoken/attestation/b;"
     const val LOGIN_REQUEST_V2 = "Lcom/reddit/auth/login/model/LoginRequestV2;"
+    const val EXTERNAL_AUTH_ACTIVITY = "Lcom/reddit/session/ui/external/ExternalAuthActivity;"
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
         ClassAnchor(
@@ -382,6 +383,27 @@ object PatchAnchors {
                         "Ljava/lang/String;",
                         "Ljava/lang/String;"
                     ),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "external_auth_activity",
+            knownDescriptor = EXTERNAL_AUTH_ACTIVITY,
+            isObfuscated = false,
+            requiredStrings = setOf(
+                "ExternalAuthActivity",
+                "benchmark",
+                "com.reddit.extra.command",
+                "com.reddit.extra.username"
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "external_auth_on_create",
+                    knownName = "onCreate",
+                    knownParams = listOf("Landroid/os/Bundle;"),
                     knownReturnType = "V",
                     isStatic = false,
                     matchKnownNameWhenUnobfuscated = true

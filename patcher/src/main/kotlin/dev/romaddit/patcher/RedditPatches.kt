@@ -14,7 +14,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 17 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 18 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -46,7 +46,8 @@ class RedditPatches(
         "auth_sso_button_render",
         "device_token_get_cached_value",
         "attestation_scheduler_launch",
-        "login_request_v2_init"
+        "login_request_v2_init",
+        "external_auth_on_create"
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -77,6 +78,7 @@ class RedditPatches(
             "device_token_repository" -> patchDeviceTokenRepository(cls, target)
             "attestation_scheduler" -> patchAttestationScheduler(cls, target)
             "login_request_v2" -> patchLoginRequestV2(cls, target)
+            "external_auth_activity" -> patchExternalAuthActivity(cls, target)
             else -> cls
         }
     }
@@ -504,6 +506,22 @@ class RedditPatches(
         return DexPatchPrimitives.replaceMethods(
             cls,
             replaceDirect = mapOf(DexPatchPrimitives.methodKey(ctor) to patched)
+        )
+    }
+
+    private fun patchExternalAuthActivity(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val target = findVirtual(cls, resolved.method("external_auth_on_create"))
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "allowExternalAuth",
+            listOf("Z"),
+            "Z"
+        )
+        val patched = DexPatchPrimitives.injectAfterStringComparisonResult(target, "benchmark", hookRef)
+        appliedSites.add("external_auth_on_create")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceVirtual = mapOf(DexPatchPrimitives.methodKey(target) to patched)
         )
     }
 

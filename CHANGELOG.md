@@ -10,12 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `Email-Only Login` toggle and `AuthButtonFilter` hiding Google, Phone, Apple, and Passkey sign-in options across Reddit welcome/auth sheets and `AuthActivityKt` while preserving Email/Username and Magic Link login.
 - Added `sso_button_group` (`gwg0.k`) and `auth_sso_button` (`tvg0.b`) structural anchors in `:patcher`.
-- `Skip Play Integrity` toggle (8th default-true toggle) and `device_token_repository` / `attestation_scheduler` / `login_request_v2` structural anchors stubbing local attestation and relaying the stock email/password form through a user-owned Reddit "script" OAuth2 app (now 16 anchors / 17 hook sites).
-- `ScriptAuthRelay` / `ScriptAuthClient` / `ScriptAuthInterceptor` returning synthetic `LoginSuccess` and `AccessTokenSuccess` responses to `RedditSessionManager`, with launcher-supplied script credentials embedded at build time via `scripts/setup-oauth.sh` + `work/oauth.properties` (gitignored) for zero-setup end-user installs, plus optional in-app override fields.
+- `Browser Login` toggle (8th default-true toggle) and `BrowserLogin` / `BrowserAuthParser` replacing the removed script-app OAuth setup (`ScriptAuthClient`, `ScriptAuthRelay`, `scripts/setup-oauth.sh`). Opens `https://www.reddit.com/login/` in a WebView overlay with `"; wv"` stripped from the User-Agent, captures authenticated `reddit_session` + `token_v2` cookies (ignoring anonymous `loid` tokens) or bearer token, resolves `/api/v1/me` off the UI thread, and hands off to `ExternalAuthActivity`.
+- Added `external_auth_activity` (`com.reddit.session.ui.external.ExternalAuthActivity`) structural anchor and `DexPatchPrimitives.injectAfterStringComparisonResult` helper overriding the hardcoded `"release" == "benchmark"` gate via `RomadditRuntime.allowExternalAuth` (now 17 anchors / 18 hook sites).
+- Guarded post-`ExternalAuthActivity` relaunch in `RomadditRuntime.onActivityDestroyed` with `AccountManager` verification so successful real logins land on `MainActivity` while failed attempts stay cleanly on `AuthActivityKt`.
+- `ScriptAuthInterceptor` returning synthetic `LoginSuccess` and `AccessTokenSuccess` responses (with the captured `reddit_session` cookie) to `RedditLoginUseCase` and `RedditSessionManager`.
 
 ### Verified
-- Android 15 emulator (`romagram_api35`) run on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: 2a0c4fd6c7df04130402db773a9d43b1f2c2459fcc8b5a74b5898bc81a49b864`): `16/16` anchors `EXACT_UNIQUE`, `17/17` hooks applied, `0` collisions, `Missing host ABI refs: 0/0`, `attestation=2` on launch, and email-only login confirmed on both `IntroductionActivity` and `AuthActivityKt`.
-- OAuth relay verified end-to-end against a local mock Reddit API: script password grant, `GET /api/v1/me`, synthetic `LoginSuccess` and `AccessTokenSuccess`, and the host's subsequent authenticated `gql.reddit.com` request with the relayed bearer token.
+- Android 15 emulator (`romagram_api35`) run on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: a925357ed90893d0bde19396d0cc2d4d9985f40d2fe0b551d2a5f240f0d39494`): `17/17` anchors `EXACT_UNIQUE`, `18/18` hooks applied, `classes12.dex` (`29` classes, `95 KiB`, `2` spilled), `0` cross-DEX collisions, `Missing host ABI refs: 0/0`, `telemetry=1`, `attestation=3`, and `browserLogin=1`.
+- Mock Browser Login E2E verified the full `WebView -> ExternalAuthActivity -> LoginRequestV2 -> ScriptAuthInterceptor -> RedditLoginUseCase` handoff with zero crashes, zero linkage errors, and no bounce back to `IntroductionActivity` on mock 401.
 
 ## [0.1.0] - 2026-12-30
 

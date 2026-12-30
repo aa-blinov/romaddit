@@ -4,11 +4,17 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,5 +91,52 @@ class DexPatchPrimitivesTest {
         assertEquals(true, ApkPatcher.exceedsDexLimit(65537, 100, 100))
         assertEquals(true, ApkPatcher.exceedsDexLimit(100, 65537, 100))
         assertEquals(true, ApkPatcher.exceedsDexLimit(100, 100, 65537))
+    }
+
+    @Test
+    fun injectAfterStringComparisonResultOverridesBooleanResultInPlace() {
+        val eqRef = DexPatchPrimitives.methodRef(
+            "Lkotlin/text/StringsKt;",
+            "K",
+            listOf("Ljava/lang/CharSequence;", "Ljava/lang/CharSequence;", "Z"),
+            "Z"
+        )
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "allowExternalAuth",
+            listOf("Z"),
+            "Z"
+        )
+        val b = MethodImplementationBuilder(5)
+        b.addInstruction(BuilderInstruction21c(Opcode.CONST_STRING, 1, ImmutableStringReference("release")))
+        b.addInstruction(BuilderInstruction21c(Opcode.CONST_STRING, 2, ImmutableStringReference("benchmark")))
+        b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 3, 1))
+        b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 3, 1, 2, 3, 0, 0, eqRef))
+        b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 3))
+        b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+
+        val method = ImmutableMethod(
+            "Lcom/reddit/session/ui/external/ExternalAuthActivity;",
+            "onCreate",
+            listOf(ImmutableMethodParameter("Landroid/os/Bundle;", emptySet(), null)),
+            "V",
+            AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+            emptySet(),
+            emptySet(),
+            b.methodImplementation
+        )
+
+        val patched = DexPatchPrimitives.injectAfterStringComparisonResult(method, "benchmark", hookRef)
+        val insns = patched.implementation!!.instructions.toList()
+        assertEquals(8, insns.size)
+        assertEquals(Opcode.MOVE_RESULT, insns[4].opcode)
+        assertEquals(3, (insns[4] as OneRegisterInstruction).registerA)
+        assertEquals(Opcode.INVOKE_STATIC_RANGE, insns[5].opcode)
+        val ref = (insns[5] as ReferenceInstruction).reference as MethodReference
+        assertEquals("allowExternalAuth", ref.name)
+        assertEquals(Opcode.MOVE_RESULT, insns[6].opcode)
+        assertEquals(3, (insns[6] as OneRegisterInstruction).registerA)
+        assertEquals(Opcode.RETURN_VOID, insns[7].opcode)
+        assertEquals(5, patched.implementation!!.registerCount)
     }
 }

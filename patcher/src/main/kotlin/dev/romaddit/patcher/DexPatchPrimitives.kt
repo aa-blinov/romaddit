@@ -4,12 +4,15 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
@@ -159,6 +162,58 @@ object DexPatchPrimitives {
         if (inserted == 0) {
             throw IllegalStateException("No return-void found in ${method.definingClass}->${method.name}")
         }
+        return ImmutableMethod(
+            method.definingClass,
+            method.name,
+            method.parameters,
+            method.returnType,
+            method.accessFlags,
+            method.annotations,
+            method.hiddenApiRestrictions,
+            mutable
+        )
+    }
+
+    /**
+     * Finds `const-string`/`const-string/jumbo` matching [needleString], locates the
+     * following `move-result` within 5 instructions, and inserts
+     * `targetMethod(reg)` -> `move-result reg` right after it (zero extra registers).
+     */
+    fun injectAfterStringComparisonResult(
+        method: Method,
+        needleString: String,
+        targetMethod: MethodReference
+    ): Method {
+        val impl = method.implementation
+            ?: throw IllegalStateException("Method has no implementation: ${method.definingClass}->${method.name}")
+        val mutable = MutableMethodImplementation(impl)
+        val insns = mutable.instructions
+        var insertIdx = -1
+        var resultReg = -1
+        for (i in insns.indices) {
+            val insn = insns[i]
+            if (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) {
+                val str = ((insn as? ReferenceInstruction)?.reference as? StringReference)?.string
+                if (str == needleString) {
+                    val limit = minOf(insns.size - 1, i + 5)
+                    for (j in i + 1..limit) {
+                        if (insns[j].opcode == Opcode.MOVE_RESULT) {
+                            insertIdx = j + 1
+                            resultReg = (insns[j] as OneRegisterInstruction).registerA
+                            break
+                        }
+                    }
+                    if (insertIdx >= 0) break
+                }
+            }
+        }
+        if (insertIdx < 0 || resultReg < 0) {
+            throw IllegalStateException(
+                "No move-result after const-string '$needleString' in ${method.definingClass}->${method.name}"
+            )
+        }
+        mutable.addInstruction(insertIdx, BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, resultReg, 1, targetMethod))
+        mutable.addInstruction(insertIdx + 1, BuilderInstruction11x(Opcode.MOVE_RESULT, resultReg))
         return ImmutableMethod(
             method.definingClass,
             method.name,

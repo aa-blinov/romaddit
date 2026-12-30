@@ -14,13 +14,13 @@ Romaddit is a two-module native DEX bytecode mod for `com.reddit.frontpage` (`ar
 - `RomadditRuntime.kt`: `@JvmStatic` entry points invoked by patched host hooks. Registers `ActivityLifecycleCallbacks` (using a `WeakReference<Activity>` updated only when the active activity changes), registers the exported `dev.romaddit.mod.OPEN_SETTINGS` broadcast receiver, injects the floating `"Romaddit"` pill button on `UserSettingsScreen`, keeps bounded reflection caches (`512` entries max) for feed cell extraction, and tracks session counters.
 - `RomadditPrefs.kt`: 8 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
 - `AuthButtonFilter.kt`: Pure-JVM classifier hiding non-email sign-in buttons (Google, Phone, Apple, Passkey) by drawable entry name with localized label fallback.
-- `ScriptAuthRelay.kt`, `ScriptAuthClient.kt`, `ScriptAuthInterceptor.kt`: OAuth2 password-grant relay for user-owned Reddit "script" apps. Converts stock email/password credentials into a bearer token and returns synthetic `LoginSuccess` / `AccessTokenSuccess` responses so `RedditSessionManager` persists a normal session without Play Integrity or reCAPTCHA.
+- `BrowserLogin.kt`, `BrowserAuthParser.kt`, `ScriptAuthInterceptor.kt`: Opens `https://www.reddit.com/login/` in a WebView overlay (stripping `"; wv"` from the User-Agent), captures authenticated `reddit_session` + `token_v2` cookies (requiring JWT `sub` starting with `t2_` to ignore anonymous `loid` cookies) or bearer token, resolves `/api/v1/me` on a background thread, launches `ExternalAuthActivity`, and returns synthetic `LoginSuccess` / `AccessTokenSuccess` responses so `RedditSessionManager` persists a normal session without Play Integrity or per-user OAuth setup.
 - `HostSymbols.kt`: 5 `@JvmField var` strings stamped directly into `<clinit>` by `:patcher` at patch time (`AD_POST_CLASS`, `PROMOTED_CELL_CLASS`, `RECOMMENDATION_CELL_CLASS`, `SURVEY_CELL_CLASS`, `POST_CELLS_METHOD`).
 - `FeedFilterRules.kt`: Pure-JVM classifier removing promoted posts, recommendation context cells, surveys, contribution copilot cards, and community guidance prompts.
 - `TelemetryUrlFilter.kt`: Pure-JVM host/path matcher with an explicit core API/media allowlist (`gql.reddit.com`, `gql-fed.reddit.com`, `oauth.reddit.com`, `i.redd.it`, `v.redd.it`, `preview.redd.it`, `matrix.redditspace.com`, etc.) checked before any block rule.
 - `TelemetryInterceptor.kt`: Stateless singleton OkHttp `Interceptor` (`INSTANCE`) that reads `request.url.host` and `request.url.encodedPath` directly (zero `toString()` or reparsing) and returns a synthetic `200 OK` `{}` JSON response so EventKit drains its queue without retrying.
 - `ShareUrlSanitizer.kt`: Pure-JVM sanitizer stripping `share_id`, `rdt`, `ref`, `ref_source`, `ref_campaign`, `ref_share`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` while keeping functional parameters (`context`, `t`, `sort`, `q`) and fragments.
-- `SettingsDialog.kt`: Pure Android framework `AlertDialog` (dark/light aware) displaying all 6 toggles, live session counters, disclaimer, and task restart via `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK`.
+- `SettingsDialog.kt`: Pure Android framework `AlertDialog` (dark/light aware) displaying all 8 toggles, live session counters, disclaimer, and task restart via `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK`.
 
 ## Why `:app` avoids Kotlin stdlib helpers
 
@@ -28,7 +28,7 @@ Reddit ships its own R8-shrunk `kotlin.*` classes inside `classes4.dex`, where m
 
 ## `:patcher` bytecode rewriter
 
-### Structural anchors (16 anchors, 17 hook sites)
+### Structural anchors (17 anchors, 18 hook sites)
 
 All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots for R8-renamed parameter types:
 
@@ -49,7 +49,8 @@ All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots 
 | `auth_sso_button` | `tvg0` | `b` | Hides Google, Phone, Apple, and Passkey buttons while keeping Email/Username and Magic Link buttons |
 | `device_token_repository` | `com.reddit.auth.core.accesstoken.attestation.repository.b` | `i` | Returns `null` from device-token lookup so auth requests reach Reddit without local attestation |
 | `attestation_scheduler` | `com.reddit.auth.core.accesstoken.attestation.b` | `a` | Suppresses background Play Integrity scheduler launch on self-signed builds |
-| `login_request_v2` | `com.reddit.auth.login.model.LoginRequestV2` | `<init>` | Passes email/username + password to `ScriptAuthClient` for the user-owned script-app OAuth2 password grant |
+| `login_request_v2` | `com.reddit.auth.login.model.LoginRequestV2` | `<init>` | Consumes pending browser session and arms `ScriptAuthInterceptor` |
+| `external_auth_activity` | `com.reddit.session.ui.external.ExternalAuthActivity` | `onCreate` | Overrides the hardcoded `"release" == "benchmark"` gate via `RomadditRuntime.allowExternalAuth` while a browser session is pending |
 
 ### Dynamic symbol stamping
 

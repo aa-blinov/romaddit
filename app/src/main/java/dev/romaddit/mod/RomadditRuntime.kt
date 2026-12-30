@@ -1,5 +1,6 @@
 package dev.romaddit.mod
 
+import android.accounts.AccountManager
 import android.app.Activity
 import android.app.Application
 import android.content.BroadcastReceiver
@@ -24,9 +25,6 @@ import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Native embedded runtime invoked directly by bytecode hooks patched into
@@ -37,6 +35,9 @@ object RomadditRuntime {
     const val ACTION_OPEN_SETTINGS = "dev.romaddit.mod.OPEN_SETTINGS"
     private const val USER_SETTINGS_SCREEN_CLASS = "com.reddit.screen.settings.usersettings.UserSettingsScreen"
     private const val SETTINGS_FAB_TAG = "romaddit_settings_fab"
+    private const val BROWSER_LOGIN_FAB_TAG = "romaddit_browser_login_fab"
+    private const val EXTERNAL_AUTH_ACTIVITY_CLASS = "com.reddit.session.ui.external.ExternalAuthActivity"
+    private const val AUTH_ACTIVITY_CLASS = "com.reddit.auth.login.screen.AuthActivityKt"
     private const val MAX_CELL_METHOD_CACHE = 512
     private const val MAX_AUTH_ICON_CACHE = 128
 
@@ -46,7 +47,6 @@ object RomadditRuntime {
     @Volatile
     private var currentActivity: WeakReference<Activity>? = null
 
-    private val AUTH_EXECUTOR = Executors.newSingleThreadExecutor()
     private val initialized = AtomicBoolean(false)
     private val lifecycleRegistered = AtomicBoolean(false)
     private val receiverRegistered = AtomicBoolean(false)
@@ -59,6 +59,7 @@ object RomadditRuntime {
     private val shareLinksCleanedCount = AtomicInteger(0)
     private val playIntegrityBypassedCount = AtomicInteger(0)
     private val scriptLoginCount = AtomicInteger(0)
+    private val pendingRelaunchAfterBrowserLogin = AtomicBoolean(false)
 
     private val cellMethodCache = ConcurrentHashMap<Class<*>, Method>(64)
     private val noCellMethodClasses = ConcurrentHashMap<Class<*>, Boolean>(64)
@@ -77,6 +78,12 @@ object RomadditRuntime {
                     override fun onActivityResumed(activity: Activity) {
                         if (currentActivity?.get() !== activity) {
                             currentActivity = WeakReference(activity)
+                        }
+                        activity.runOnUiThread {
+                            try {
+                                injectBrowserLoginButton(activity)
+                            } catch (_: Throwable) {
+                            }
                         }
                     }
 
@@ -98,6 +105,20 @@ object RomadditRuntime {
                     override fun onActivityDestroyed(activity: Activity) {
                         if (currentActivity?.get() === activity) {
                             currentActivity = null
+                        }
+                        try {
+                            if (activity.javaClass.name == EXTERNAL_AUTH_ACTIVITY_CLASS &&
+                                pendingRelaunchAfterBrowserLogin.compareAndSet(true, false) &&
+                                hasAuthenticatedRedditAccount(activity)
+                            ) {
+                                val launch = activity.packageManager.getLaunchIntentForPackage(activity.packageName)
+                                if (launch != null) {
+                                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                    activity.startActivity(launch)
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "post-browser-login relaunch failed", t)
                         }
                     }
                 })
@@ -413,6 +434,42 @@ object RomadditRuntime {
     }
 
     @JvmStatic
+    fun allowExternalAuth(origAllowed: Boolean): Boolean {
+        return try {
+            origAllowed || (RomadditPrefs.cachedBypassPlayIntegrity && BrowserLogin.hasPendingSession())
+        } catch (_: Throwable) {
+            origAllowed
+        }
+    }
+
+    @JvmStatic
+    internal fun markBrowserLoginDelivered() {
+        pendingRelaunchAfterBrowserLogin.set(true)
+    }
+
+    private fun hasAuthenticatedRedditAccount(activity: Activity): Boolean {
+        return try {
+            val am = AccountManager.get(activity)
+            val accounts = am.getAccountsByType("com.reddit.account")
+            val placeholder = "Reddit for Android" as java.lang.String
+            var i = 0
+            while (i < accounts.size) {
+                val rawName = accounts[i].name
+                if (rawName != null) {
+                    val jName = rawName as java.lang.String
+                    if (jName.length > 0 && !placeholder.equals(jName)) {
+                        return true
+                    }
+                }
+                i++
+            }
+            false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @JvmStatic
     internal fun recordTelemetryBlocked() {
         telemetryBlockedCount.incrementAndGet()
     }
@@ -422,31 +479,69 @@ object RomadditRuntime {
         scriptLoginCount.incrementAndGet()
     }
 
+    private fun injectBrowserLoginButton(activity: Activity) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val name = activity.javaClass.name
+        val isLogin = name == AUTH_ACTIVITY_CLASS
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val existing = content.findViewWithTag<View>(BROWSER_LOGIN_FAB_TAG)
+        if (!isLogin || !RomadditPrefs.cachedBypassPlayIntegrity) {
+            if (existing != null) content.removeView(existing)
+            return
+        }
+        if (existing != null) return
+        val density = activity.resources.displayMetrics.density
+        val padH = (16f * density).toInt()
+        val padV = (10f * density).toInt()
+        val bg = GradientDrawable()
+        bg.shape = GradientDrawable.RECTANGLE
+        bg.cornerRadius = 20f * density
+        bg.setColor(Color.rgb(255, 69, 0))
+        val pill = TextView(activity)
+        pill.tag = BROWSER_LOGIN_FAB_TAG
+        pill.text = "Log in via browser"
+        pill.setTextColor(Color.WHITE)
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        pill.setTypeface(pill.typeface, Typeface.BOLD)
+        pill.setPadding(padH, padV, padH, padV)
+        pill.elevation = 8f * density
+        pill.background = bg
+        pill.setOnClickListener {
+            try {
+                BrowserLogin.start(activity)
+            } catch (t: Throwable) {
+                Log.w(TAG, "browser login failed", t)
+            }
+        }
+        val lp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
+        )
+        lp.setMarginEnd((16f * density).toInt())
+        lp.topMargin = (110f * density).toInt()
+        content.addView(pill, lp)
+    }
+
     @JvmStatic
     fun onLoginRequestCredentials(identifier: String?, password: String?) {
         try {
-            if (!ScriptAuthRelay.isConfigured()) return
-            val latch = CountDownLatch(1)
-            val holder = arrayOfNulls<ScriptAuthRelay.Token>(1)
-            AUTH_EXECUTOR.execute {
-                try {
-                    holder[0] = ScriptAuthClient.exchange(identifier, password)
-                } catch (_: Throwable) {
-                } finally {
-                    latch.countDown()
-                }
-            }
-            latch.await(10, TimeUnit.SECONDS)
-            val token = holder[0]
-            if (token != null) {
-                ScriptAuthInterceptor.setPendingToken(token)
-                recordScriptLogin()
-                Log.i(TAG, "script OAuth token ready")
-            } else {
-                Log.w(TAG, "script OAuth exchange failed")
-            }
+            Log.i(TAG, "login request hook fired")
+            val session = BrowserLogin.consumeSession() ?: return
+            if ((session.accessToken as java.lang.String).length == 0) return
+            ScriptAuthInterceptor.setPendingToken(
+                ScriptAuthInterceptor.Token(
+                    session.accessToken,
+                    session.sessionCookie,
+                    session.expiresIn,
+                    session.userId,
+                    session.issuedAtSeconds
+                )
+            )
+            recordScriptLogin()
+            Log.i(TAG, "browser login token attached")
         } catch (t: Throwable) {
-            Log.w(TAG, "script OAuth exchange error", t)
+            Log.w(TAG, "browser login token attach failed", t)
         }
     }
 
@@ -455,5 +550,5 @@ object RomadditRuntime {
         "Session: ads=${adsBlockedCount.get()}, rec=${recommendedHiddenCount.get()}, " +
             "clutter=${clutterHiddenCount.get()}, telemetry=${telemetryBlockedCount.get()}, " +
             "watermarks=${watermarkStrippedCount.get()}, links=${shareLinksCleanedCount.get()}, " +
-            "attestation=${playIntegrityBypassedCount.get()}, scriptLogin=${scriptLoginCount.get()}"
+            "attestation=${playIntegrityBypassedCount.get()}, browserLogin=${scriptLoginCount.get()}"
 }

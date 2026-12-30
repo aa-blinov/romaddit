@@ -9,7 +9,6 @@ import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -81,57 +80,6 @@ object SettingsDialog {
             container.addView(row)
         }
 
-        var oauthIdField: EditText? = null
-        var oauthSecretField: EditText? = null
-        if (RomadditPrefs.hasEmbeddedScriptAuth()) {
-            container.addView(TextView(activity).apply {
-                text = "OAuth login built in - no setup required"
-                setTextColor(accentColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dp(activity, 10), 0, dp(activity, 2))
-            })
-        } else {
-            val oauthId = EditText(activity).apply {
-                hint = "Script app client ID"
-                setText(RomadditPrefs.scriptClientId)
-                setTextColor(titleColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(dp(activity, 8), dp(activity, 6), dp(activity, 8), dp(activity, 6))
-            }
-            val oauthSecret = EditText(activity).apply {
-                hint = "Script app client secret"
-                setText(RomadditPrefs.scriptClientSecret)
-                setTextColor(titleColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(dp(activity, 8), dp(activity, 6), dp(activity, 8), dp(activity, 6))
-            }
-            oauthIdField = oauthId
-            oauthSecretField = oauthSecret
-            oauthId.setOnFocusChangeListener { _, hasFocus ->
-                if (!hasFocus) saveOAuthFields(oauthIdField, oauthSecretField)
-            }
-            oauthSecret.setOnFocusChangeListener { _, hasFocus ->
-                if (!hasFocus) saveOAuthFields(oauthIdField, oauthSecretField)
-            }
-
-            container.addView(TextView(activity).apply {
-                text = "OAuth login (one-time setup)"
-                setTextColor(accentColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dp(activity, 10), 0, dp(activity, 2))
-            })
-            container.addView(TextView(activity).apply {
-                text = "Create a 'script' app at reddit.com/prefs/apps (redirect http://localhost:8080) and paste its ID and secret here. Email/password login then uses Reddit OAuth without Play Integrity."
-                setTextColor(mutedColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setPadding(0, dp(activity, 2), 0, dp(activity, 6))
-            })
-            container.addView(oauthId)
-            container.addView(oauthSecret)
-        }
-
         container.addView(TextView(activity).apply {
             text = RomadditRuntime.statsSummary()
             setTextColor(titleColor)
@@ -177,19 +125,13 @@ object SettingsDialog {
             .setCustomTitle(header)
             .setView(scroll)
             .setPositiveButton("Apply & Restart") { dialog, _ ->
-                saveOAuthFields(oauthIdField, oauthSecretField)
                 dialog.dismiss()
                 if (hasChanges()) {
                     restartApp(activity)
                 }
             }
-            .setNegativeButton("Close") { _, _ -> saveOAuthFields(oauthIdField, oauthSecretField) }
+            .setNegativeButton("Close", null)
             .show()
-    }
-
-    private fun saveOAuthFields(idField: EditText?, secretField: EditText?) {
-        if (idField == null || secretField == null) return
-        RomadditPrefs.setScriptAuth(idField.text.toString(), secretField.text.toString())
     }
 
     private fun restartApp(activity: Activity) {

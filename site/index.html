@@ -250,6 +250,7 @@
             <li><strong data-i18n="fSettingsT">In-App Settings Menu</strong><span data-i18n="fSettingsD">Adds a floating Romaddit pill button inside Reddit User Settings plus an ADB broadcast trigger (dev.romaddit.mod.OPEN_SETTINGS).</span></li>
             <li><strong data-i18n="fCountersT">Live Session Counters</strong><span data-i18n="fCountersD">Tracks ads removed, recommendations hidden, clutter dropped, telemetry blocked, watermarks stripped, and links cleaned right inside the dialog.</span></li>
             <li><strong data-i18n="fEmailAuthT">Email-Only Login</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fEmailAuthD">Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds while keeping Email/Username and Magic Link login.</span></li>
+            <li><strong data-i18n="fBrowserLoginT">Browser Login</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fBrowserLoginD">Opens Reddit web login inside an embedded WebView overlay and passes the authenticated session into the app without Play Integrity or API setup.</span></li>
           </ul>
         </div>
 
@@ -257,7 +258,7 @@
           <h3 data-i18n="grpArch">Architecture and Upgrades</h3>
           <ul class="spec-list">
             <li><strong data-i18n="fNativeT">Native DEX Bytecode Patch</strong><span data-i18n="fNativeD">R8-shrunk payload injected straight into a new DEX file with zero Xposed/LSPatch runtime overhead and pure java.* hot paths immune to host kotlin-stdlib stripping.</span></li>
-            <li><strong data-i18n="fAnchorsT">Dynamic Base-APK Upgrades</strong><span data-i18n="fAnchorsD">16 structural anchors and dynamic symbol resolution stamp HostSymbols at patch time with zero hardcoded obfuscated names.</span></li>
+            <li><strong data-i18n="fAnchorsT">Dynamic Base-APK Upgrades</strong><span data-i18n="fAnchorsD">17 structural anchors and dynamic symbol resolution stamp HostSymbols at patch time with zero hardcoded obfuscated names.</span></li>
             <li><strong data-i18n="fAlignT">ART Profiles and 16 KiB Alignment</strong><span data-i18n="fAlignD">Remaps P010 baseline.prof and M002 baseline.profm with a synthetic payload profile, aligns ZIP pages to 16 KiB, and signs with a persistent local keystore.</span></li>
           </ul>
         </div>
@@ -346,7 +347,7 @@
           </details>
           <details name="faq">
             <summary><span data-i18n="faq2Q">Which Reddit version is verified?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) is verified on Android 15. All 16 structural anchors resolve uniquely without hardcoded obfuscated names.</p></div>
+            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) is verified on Android 15. All 17 structural anchors resolve uniquely without hardcoded obfuscated names.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq3Q">How do Reddit base-APK updates work?</span><span class="faq-plus" aria-hidden="true"></span></summary>

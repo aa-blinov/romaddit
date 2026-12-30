@@ -2,7 +2,7 @@
 
 Open-source native DEX bytecode mod for the official Reddit Android app (`com.reddit.frontpage`, `arm64-v8a`) with no root, Xposed, or LSPatch required.
 
-Romaddit compiles a compact R8-shrunk runtime payload (`:app`, `20` classes / `77 KiB` in `classes12.dex`) and injects it directly into a locally supplied Reddit APK via a `dexlib2` bytecode rewriter (`:patcher`).
+Romaddit compiles a compact R8-shrunk runtime payload (`:app`, `29` classes / `95 KiB` in `classes12.dex`, including 2 spilled host classes) and injects it directly into a locally supplied Reddit APK via a `dexlib2` bytecode rewriter (`:patcher`).
 
 ## Features
 
@@ -17,7 +17,7 @@ All eight toggles default to enabled and can be toggled inside Reddit (tap the f
 | Remove Watermarks | Forces clean gallery downloads without attribution banners and skips watermarked clipboard copies |
 | Clean Share Links | Strips `share_id`, `rdt`, `ref*`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` tracking params while preserving functional query params and fragments; bypasses `/s/` shortlinks |
 | Email-Only Login | Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds, leaving Email/Username and Magic Link login |
-| Skip Play Integrity | Skips local device attestation and enables the OAuth login relay so email/password sign-in works on self-signed builds |
+| Browser Login | Hides local device attestation and adds a `"Log in via browser"` button on `AuthActivityKt` that opens `https://www.reddit.com/login/` in a WebView overlay and hands the authenticated session off to `ExternalAuthActivity` |
 
 ## Verified on Android 15 emulator
 
@@ -31,22 +31,15 @@ Tested on `romagram_api35` (API 35, `arm64-v8a`, software SwiftShader) with Redd
 - Stability: `Romaddit v0.1.0 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, or `LinkageError`
 - Live telemetry interception: `SettingsDialog` displayed `telemetry=2` on launch
 - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: only `Use Email or Username`, `Email Me a Login Link`, and `Forgot password?` remain
-- Build integrity: `16/16` structural anchors `EXACT_UNIQUE`, `17/17` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
+- Build integrity: `17/17` structural anchors `EXACT_UNIQUE`, `18/18` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
 
-### Zero-setup login (for anyone installing the APK)
+### Browser Login (zero-setup for anyone installing the APK)
 
-The stock Email/Username + Password form stays unchanged. `Skip Play Integrity` routes those credentials through Reddit's official OAuth2 password grant, so Play Integrity and reCAPTCHA Enterprise are never involved and end users configure nothing.
+End users configure nothing: no OAuth app registration, no client ID/secret, no root, and no Xposed.
 
-The APK builder embeds a maintainer-supplied Reddit **script** app client ID/secret at build time (gitignored `work/oauth.properties`, never in the repo):
+On `AuthActivityKt`, tap **Log in via browser** to open `https://www.reddit.com/login/` inside an embedded WebView overlay (with `"; wv"` stripped from the User-Agent). After signing in on Reddit's own web login page, `BrowserLogin` captures the authenticated `reddit_session` and `token_v2` cookies (requiring JWT `sub` starting with `t2_` so anonymous `loid` cookies are ignored) or bearer token, resolves `/api/v1/me` on a background thread, and launches `com.reddit.session.ui.external.ExternalAuthActivity`.
 
-```bash
-./scripts/setup-oauth.sh      # once: create a 'script' app at reddit.com/prefs/apps (redirect http://localhost:8080)
-./scripts/build-patched.sh    # bakes the credentials into the APK
-```
-
-Distribution: anyone who installs the resulting APK just enters their Reddit email/username and password and uses the app. No root, no Xposed, no per-user API setup. Credentials are also overridable in the in-app settings panel when the APK was built without embedded defaults.
-
-Reddit's official API terms apply to script apps (personal, low-volume use). The OAuth relay and host session handoff were verified against a local mock Reddit API endpoint, including the embedded-credentials path; real account credentials are supplied by each user at runtime.
+The `external_auth_on_create` hook overrides Reddit's hardcoded `"release" == "benchmark"` check while a captured browser session is pending, and `ScriptAuthInterceptor` delivers synthetic `LoginSuccess` and `AccessTokenSuccess` responses so `RedditLoginUseCase` -> `ResolveUsernameAuthTokenUseCaseImpl` -> `RedditSessionManager` persists a normal session. Once `AccountManager` contains the authenticated account, `RomadditRuntime` relaunches `MainActivity`; on failure or cancellation, it returns cleanly to `AuthActivityKt`.
 
 ## Quick start
 
