@@ -190,84 +190,33 @@ object RomadditRuntime {
     }
 
     @JvmStatic
-    fun onScreenAttach(screen: Any?, view: View?) {
+    fun getNativeSettingsTitle(): String = "Romaddit"
+
+    @JvmStatic
+    fun openSettingsFromCurrentActivity() {
         try {
-            if (screen == null || screen.javaClass.name != USER_SETTINGS_SCREEN_CLASS) return
-            val activity = currentActivity?.get() ?: (view?.context as? Activity) ?: return
-            activity.runOnUiThread {
-                try {
-                    injectSettingsFab(activity)
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Failed to inject settings button", t)
+            val activity = currentActivity?.get() ?: return
+            activity.runOnUiThread(object : Runnable {
+                override fun run() {
+                    try {
+                        SettingsDialog.show(activity)
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Failed to open settings dialog", t)
+                    }
                 }
-            }
+            })
         } catch (_: Throwable) {
         }
     }
 
     @JvmStatic
-    fun onScreenDetach(screen: Any?, view: View?) {
-        try {
-            if (screen == null || screen.javaClass.name != USER_SETTINGS_SCREEN_CLASS) return
-            val activity = currentActivity?.get() ?: (view?.context as? Activity) ?: return
-            activity.runOnUiThread {
-                try {
-                    val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return@runOnUiThread
-                    val existing = content.findViewWithTag<View>(SETTINGS_FAB_TAG)
-                    if (existing != null) {
-                        content.removeView(existing)
-                    }
-                } catch (_: Throwable) {
-                }
-            }
-        } catch (_: Throwable) {
-        }
+    fun onScreenAttach(screen: Any?, view: View?) {
+        // Native Romaddit row is injected directly into UserSettingsScreen via Compose hooks.
     }
 
-    private fun injectSettingsFab(activity: Activity) {
-        if (activity.isFinishing || activity.isDestroyed) return
-        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
-        if (content.findViewWithTag<View>(SETTINGS_FAB_TAG) != null) return
-
-        val density = activity.resources.displayMetrics.density
-        val padH = (18f * density).toInt()
-        val padV = (11f * density).toInt()
-        val marginEnd = (20f * density).toInt()
-        val navResId = activity.resources.getIdentifier("navigation_bar_height", "dimen", "android")
-        val navBarHeight = if (navResId > 0) activity.resources.getDimensionPixelSize(navResId) else 0
-        val marginBottom = navBarHeight + (28f * density).toInt()
-
-        val pill = TextView(activity).apply {
-            tag = SETTINGS_FAB_TAG
-            text = "Romaddit"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(padH, padV, padH, padV)
-            elevation = 8f * density
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 24f * density
-                setColor(Color.rgb(255, 69, 0))
-            }
-            setOnClickListener {
-                try {
-                    SettingsDialog.show(activity)
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Failed to open settings dialog", t)
-                }
-            }
-        }
-
-        val lp = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.END
-        ).apply {
-            setMarginEnd(marginEnd)
-            bottomMargin = marginBottom
-        }
-        content.addView(pill, lp)
+    @JvmStatic
+    fun onScreenDetach(screen: Any?, view: View?) {
+        // No floating settings overlay to detach.
     }
 
     private fun applyHighRefreshRate(activity: Activity) {
@@ -549,7 +498,7 @@ object RomadditRuntime {
                 return dataSpec
             }
             val slug = RedgifsParser.extractSlugFromSentinel(uriStr) ?: return dataSpec
-            val resolved = RedgifsResolver.resolveBlocking(slug, 4500L)
+            val resolved = RedgifsResolver.resolveBlocking(slug, 1800L)
             val targetUrl: String?
             val addHeaders: Boolean
             if (resolved != null) {
@@ -855,25 +804,52 @@ object RomadditRuntime {
     }
 
     @JvmStatic
+    fun resolveDownloadUrl(url: String?): String? {
+        return try {
+            if (url == null || !RomadditPrefs.cachedRedgifsAudio || !RedgifsResolver.hasArmedSlugs()) {
+                return url
+            }
+            if (!(url as java.lang.String).startsWith(RedgifsParser.SENTINEL_PREFIX)) {
+                return url
+            }
+            val slug = RedgifsParser.extractSlugFromSentinel(url) ?: return url
+            val resolved = RedgifsResolver.resolveBlocking(slug, 3500L)
+            resolved ?: RedgifsResolver.getFallbackUrl(slug) ?: url
+        } catch (_: Throwable) {
+            url
+        }
+    }
+
+    @JvmStatic
     fun onOkHttpBuilder(builder: Any?) {
         try {
             if (builder !is OkHttpClient.Builder) return
             val existing = builder.interceptors()
+            var hasTelemetry = false
+            var hasScriptAuth = false
+            var hasRedgifsDl = false
             val sz = existing.size
             var i = 0
             while (i < sz) {
-                if (existing[i] === TelemetryInterceptor.INSTANCE || existing[i] is TelemetryInterceptor) return
+                val item = existing[i]
+                if (item === TelemetryInterceptor.INSTANCE || item is TelemetryInterceptor) {
+                    hasTelemetry = true
+                } else if (item === ScriptAuthInterceptor.INSTANCE) {
+                    hasScriptAuth = true
+                } else if (item === RedgifsDownloadInterceptor.INSTANCE) {
+                    hasRedgifsDl = true
+                }
                 i++
             }
-            builder.addInterceptor(TelemetryInterceptor.INSTANCE)
-            val after = builder.interceptors()
-            val sz2 = after.size
-            var j = 0
-            while (j < sz2) {
-                if (after[j] === ScriptAuthInterceptor.INSTANCE) return
-                j++
+            if (!hasTelemetry) {
+                builder.addInterceptor(TelemetryInterceptor.INSTANCE)
             }
-            builder.addInterceptor(ScriptAuthInterceptor.INSTANCE)
+            if (!hasScriptAuth) {
+                builder.addInterceptor(ScriptAuthInterceptor.INSTANCE)
+            }
+            if (!hasRedgifsDl) {
+                builder.addInterceptor(RedgifsDownloadInterceptor.INSTANCE)
+            }
         } catch (_: Throwable) {
         }
     }
@@ -895,16 +871,19 @@ object RomadditRuntime {
     private fun hasAuthenticatedRedditAccount(activity: Activity): Boolean {
         return try {
             val am = AccountManager.get(activity)
-            val accounts = am.getAccountsByType("com.reddit.account")
+            val accountType = if (activity.packageName == "com.romaddit.clone") {
+                "com.romaddit.clone.account"
+            } else {
+                "com.reddit.account"
+            }
+            val accounts = am.getAccountsByType(accountType)
             val placeholder = "Reddit for Android" as java.lang.String
             var i = 0
             while (i < accounts.size) {
                 val rawName = accounts[i].name
-                if (rawName != null) {
-                    val jName = rawName as java.lang.String
-                    if (jName.length > 0 && !placeholder.equals(jName)) {
-                        return true
-                    }
+                val jName = rawName as java.lang.String
+                if (jName.length > 0 && !placeholder.equals(jName)) {
+                    return true
                 }
                 i++
             }

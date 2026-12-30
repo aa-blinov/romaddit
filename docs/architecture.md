@@ -11,10 +11,10 @@ Romaddit is a two-module native DEX bytecode mod for `com.reddit.frontpage` (`ar
 
 ## `:app` runtime payload
 
-- `RomadditRuntime.kt`: `@JvmStatic` entry points invoked by patched host hooks. Registers `ActivityLifecycleCallbacks` (using a `WeakReference<Activity>` updated only when the active activity changes), applies the max matching `Display.Mode` and `setFrameRateBoostOnTouchEnabled(true)` (API 34+), registers the exported `dev.romaddit.mod.OPEN_SETTINGS` broadcast receiver, injects the floating `"Romaddit"` pill button on `UserSettingsScreen`, keeps bounded reflection caches (`512` entries max) and `===` class-pointer fast paths for feed filtering/Redgifs arming, and tracks session counters.
+- `RomadditRuntime.kt`: `@JvmStatic` entry points invoked by patched host hooks. Registers `ActivityLifecycleCallbacks` (using a `WeakReference<Activity>` updated only when the active activity changes), applies the max matching `Display.Mode` and `setFrameRateBoostOnTouchEnabled(true)` (API 34+), registers the exported `dev.romaddit.mod.OPEN_SETTINGS` broadcast receiver, serves native Settings row title/click hooks (`getNativeSettingsTitle()`, `openSettingsFromCurrentActivity()`), registers `RedgifsDownloadInterceptor` alongside `TelemetryInterceptor` and `ScriptAuthInterceptor`, detects `com.romaddit.clone.account` vs `com.reddit.account` for Clone isolation, keeps bounded reflection caches (`512` entries max) and `===` class-pointer fast paths for feed filtering/Redgifs arming, and tracks session counters.
 - `RomadditPrefs.kt`: 10 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
 - `DisplayModeSelector.kt`: Pure-JVM helper choosing the highest refresh rate `Display.Mode` matching the current physical resolution.
-- `RedgifsParser.kt`, `RedgifsResolver.kt`: Pure-Java Redgifs v2 API resolver with background prefetch, bounded URL cache, `hasArmedSlugs()` fast path, and fallback to the original URL if resolution fails.
+- `RedgifsParser.kt`, `RedgifsResolver.kt`, `RedgifsDownloadInterceptor.kt`: Pure-Java Redgifs v2 API resolver (`1800 ms` connect / `2500 ms` read timeouts, `1800 ms` blocking playback wait) with background prefetch, bounded URL cache, `hasArmedSlugs()` fast path, OkHttp download interceptor rewriting sentinel URLs to real HD/SD MP4 streams with CDN headers, and fallback to the original URL if resolution fails.
 - `AuthButtonFilter.kt`: Pure-JVM classifier hiding non-email sign-in buttons (Google, Phone, Apple, Passkey) by drawable entry name with localized label fallback.
 - `BrowserLogin.kt`, `BrowserAuthParser.kt`, `ScriptAuthInterceptor.kt`: Opens `https://www.reddit.com/login/` in a WebView overlay (stripping `"; wv"` from the User-Agent), captures authenticated `reddit_session` + `token_v2` cookies (requiring JWT `sub` starting with `t2_` to ignore anonymous `loid` cookies) or bearer token, resolves `/api/v1/me` on a background thread, launches `ExternalAuthActivity`, and returns synthetic `LoginSuccess` / `AccessTokenSuccess` responses so `RedditSessionManager` persists a normal session without Play Integrity or per-user OAuth setup.
 - `HostSymbols.kt`: 15 `@JvmField var` strings stamped directly into `<clinit>` by `:patcher` at patch time (`AD_POST_CLASS`, `PROMOTED_CELL_CLASS`, `RECOMMENDATION_CELL_CLASS`, `SURVEY_CELL_CLASS`, `POST_CELLS_METHOD`, `METADATA_CELL_CLASS`, `METADATA_IS_RECOMMENDED_FIELD`, `METADATA_DOMAIN_FIELD`, `METADATA_PATH_FIELD`, `VIDEO_ELEMENT_CLASS`, `VIDEO_URL_FIELD`, `VIDEO_IS_GIF_FIELD`, `VIDEO_TYPE_FIELD`, `VIDEO_MP4_DETAILS_FIELD`, `VIDEO_MEDIA_SYNTHESIS_FIELD`).
@@ -30,14 +30,14 @@ Reddit ships its own R8-shrunk `kotlin.*` classes inside `classes4.dex`, where m
 
 ## `:patcher` bytecode rewriter
 
-### Structural anchors (23 anchors, 24 hook sites)
+### Structural anchors (26 anchors, 30 hook sites)
 
 All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots for R8-renamed parameter types:
 
 | Anchor ID | Host target (2026.49.0) | Hook site(s) | Effect |
 | --- | --- | --- | --- |
 | `frontpage_application` | `com.reddit.frontpage.FrontpageApplication` | `onCreate` | Calls `RomadditRuntime.onApplicationCreate(this)` |
-| `base_screen` | `com.reddit.screen.BaseScreen` | `U3` (`onAttach`), `g4` (`onDetach`) | Attaches/removes floating `"Romaddit"` button on `UserSettingsScreen` |
+| `base_screen` | `com.reddit.screen.BaseScreen` | `U3` (`onAttach`), `g4` (`onDetach`) | Tracks active screen lifecycle callbacks (kept as no-ops after replacing the floating pill with the native Settings row) |
 | `feed_page_model` | `xmj` | `<init>` | Filters feed element list through `RomadditRuntime.filterFeedElements` |
 | `comment_ad_placeholder` | `com.reddit.ads.impl.commentspage.placeholder.a` | `g` | Suppresses comment ad placeholder eligibility |
 | `comment_ad_repository` | `com.reddit.ads.impl.postdetail.e` | `g` | Short-circuits comment ad fetches when ad removal is enabled |
@@ -59,10 +59,21 @@ All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots 
 | `default_http_data_source` | `unf` (`DefaultHttpDataSource`) | `a` (`open`) | Rewrites Redgifs sentinel `DataSpec` to resolved MP4 with audio headers |
 | `reddit_video_data_source` | `wmb0` (`RedditVideoDataSource`) | `a` (`open`) | Rewrites Redgifs sentinel `DataSpec` to resolved MP4 with audio headers |
 | `video_surface_frame_rate` | `xg0` (Media3 `VideoFrameReleaseHelper`) | `l` (`setSurfaceFrameRate`) | Blocks video autoplay from calling `Surface.setFrameRate` to downclock 120+ Hz displays |
+| `settings_test_crash_item` | `com.reddit.settings.usersettings.employeeonly.a` | `b` (`section`), `getOrder`, `getVisibility`, `d` (`content`) | Repurposes the hidden employee Compose item into the visible `Romaddit` row at the top of `General` (`order = -100`) with a native `icon_tools` leading icon |
+| `settings_test_crash_click` | `com.reddit.settings.usersettings.employeeonly.SendTestCrashUserSettingsItem$Content$1$1` | `invoke` | Opens `SettingsDialog` via `RomadditRuntime.openSettingsFromCurrentActivity()` |
+| `download_file_params` | `g3h` (`DownloadFileParams`) | `<init>` | Rewrites Redgifs download URLs through `RomadditRuntime.resolveDownloadUrl()` |
 
 ### Dynamic symbol stamping
 
-`HostSymbolResolver.kt` inspects host coroutine/mapper classes and stamps all 15 `HostSymbols` fields into `HostSymbols.<clinit>` during payload generation (ad/promoted/recommendation/survey/metadata/video classes, fields, and `postCellsMethod`). It also resolves `COMMENT_AD_ERROR_TYPE` and `COMMENT_AD_WRAPPER_TYPE` for the comment ad stub.
+`HostSymbolResolver.kt` inspects host coroutine/mapper classes and stamps all 15 `HostSymbols` fields into `HostSymbols.<clinit>` during payload generation (ad/promoted/recommendation/survey/metadata/video classes, fields, and `postCellsMethod`). It also resolves:
+
+- `COMMENT_AD_ERROR_TYPE` and `COMMENT_AD_WRAPPER_TYPE` for the comment ad stub.
+- `VISIBLE_VISIBILITY` (`Lpnp0;->a:Lpnp0;`) from `Lymp0;.getVisibility()` so the repurposed Settings row stays visible.
+- `SETTINGS_ICON` (`Llrs0;->Z:Landroidx/compose/runtime/internal/a;`) structurally from `IconEnum` (`Tools` > `Settings` > `Mod`) -> `Function2` switch lambda -> public static `ComposableLambda` singleton, injected as the leading icon parameter of the Compose settings row.
+
+### Clone APK isolation (`--clone-account-type`)
+
+When building `com.romaddit.clone`, `scripts/prepare-clone-host.py` rewrites the manifest package, authorities, permissions, `taskAffinity`, `strings.xml`, and launcher icon while keeping raw DEX bytes intact (`APKEditor.jar d -t xml -dex -f`). `ApkPatcher` accepts `--clone-account-type com.romaddit.clone.account` to rewrite all `"com.reddit.account"` literals in `CONST_STRING`/`CONST_STRING_JUMBO` instructions and static `StringEncodedValue` fields across host DEX files (`31` occurrences across 6 DEX files on `2026.49.0`) so Clone accounts do not collide with official Reddit.
 
 ### DEX 64K overflow spilling and ART profiles
 

@@ -1,15 +1,21 @@
 package dev.romaddit.patcher
 
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31c
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.android.tools.smali.dexlib2.iface.Annotation
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.DualReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodProtoReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.Reference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.iface.value.AnnotationEncodedValue
 import com.android.tools.smali.dexlib2.iface.value.ArrayEncodedValue
@@ -17,7 +23,13 @@ import com.android.tools.smali.dexlib2.iface.value.EncodedValue
 import com.android.tools.smali.dexlib2.iface.value.EnumEncodedValue
 import com.android.tools.smali.dexlib2.iface.value.FieldEncodedValue
 import com.android.tools.smali.dexlib2.iface.value.MethodEncodedValue
+import com.android.tools.smali.dexlib2.iface.value.StringEncodedValue
 import com.android.tools.smali.dexlib2.iface.value.TypeEncodedValue
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
+import com.android.tools.smali.dexlib2.immutable.ImmutableField
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+import com.android.tools.smali.dexlib2.immutable.value.ImmutableStringEncodedValue
 import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
 import com.android.tools.smali.dexlib2.writer.pool.DexPool
 import java.io.BufferedInputStream
@@ -45,7 +57,14 @@ object ApkPatcher {
     private const val BASELINE_PROFM_PATH = "assets/dexopt/baseline.profm"
     internal const val MAX_DEX_TABLE_ITEMS = 65536
 
-    fun patch(hostApk: File, moduleApk: File, outputApk: File): PatchSummary {
+    private const val STOCK_ACCOUNT_TYPE = "com.reddit.account"
+
+    fun patch(
+        hostApk: File,
+        moduleApk: File,
+        outputApk: File,
+        cloneAccountType: String? = null
+    ): PatchSummary {
         val startMs = System.currentTimeMillis()
         require(hostApk.isFile) { "Missing host APK: ${hostApk.absolutePath}" }
         require(moduleApk.isFile) { "Missing module APK: ${moduleApk.absolutePath}" }
@@ -93,7 +112,8 @@ object ApkPatcher {
                 for (cls in dex.classes) {
                     hostClasses.add(cls.type)
                 }
-                val needsPatch = dex.classes.any { it.type in patcher.targetClasses }
+                val hasAccountString = cloneAccountType != null && dex.stringSection.any { it == STOCK_ACCOUNT_TYPE }
+                val needsPatch = dex.classes.any { it.type in patcher.targetClasses } || hasAccountString
                 if (!needsPatch) {
                     val types = Array(dex.typeSection.size) { i -> dex.typeSection[i] }
                     untouchedDexInfo[entry.name] = BaselineProfileFilter.UntouchedDexInfo(
@@ -108,9 +128,24 @@ object ApkPatcher {
                 val (oldTypes, oldMethods) = extractDexTables(dex)
                 val allClasses = dex.classes.toList()
                 val patchedMap = LinkedHashMap<String, ClassDef>()
+                var acctRewrites = 0
                 for (cls in allClasses) {
+                    var current: ClassDef = cls
+                    var modified = false
                     if (cls.type in patcher.targetClasses) {
-                        patchedMap[cls.type] = patcher.patchClass(cls)
+                        current = patcher.patchClass(current)
+                        modified = true
+                    }
+                    if (cloneAccountType != null && hasAccountString) {
+                        val (rewritten, count) = rewriteAccountTypeStrings(current, STOCK_ACCOUNT_TYPE, cloneAccountType)
+                        if (count > 0) {
+                            current = rewritten
+                            acctRewrites += count
+                            modified = true
+                        }
+                    }
+                    if (modified) {
+                        patchedMap[cls.type] = current
                     }
                 }
                 val (pool, localSpilled) = buildFittingDexPool(
@@ -153,7 +188,8 @@ object ApkPatcher {
                 } else {
                     ""
                 }
-                println("  Patched ${entry.name}: ${patchedMap.size} class(es)$spillNote (${raw.size / 1024} -> ${outStore.size / 1024} KiB, methods=${newMethods.size})")
+                val acctNote = if (acctRewrites > 0) ", accountType=$acctRewrites" else ""
+                println("  Patched ${entry.name}: ${patchedMap.size} class(es)$spillNote$acctNote (${raw.size / 1024} -> ${outStore.size / 1024} KiB, methods=${newMethods.size})")
             }
 
             patcher.verifyAllApplied()
@@ -234,6 +270,97 @@ object ApkPatcher {
                 elapsedMs = elapsed
             )
         }
+    }
+
+    private fun rewriteAccountTypeStrings(
+        cls: ClassDef,
+        oldValue: String,
+        newValue: String
+    ): Pair<ClassDef, Int> {
+        var count = 0
+        val newStaticFields = ArrayList<com.android.tools.smali.dexlib2.iface.Field>()
+        var fieldsChanged = false
+        for (f in cls.staticFields) {
+            val init = f.initialValue
+            if (init is StringEncodedValue && init.value == oldValue) {
+                newStaticFields.add(
+                    ImmutableField(
+                        f.definingClass,
+                        f.name,
+                        f.type,
+                        f.accessFlags,
+                        ImmutableStringEncodedValue(newValue),
+                        f.annotations,
+                        f.hiddenApiRestrictions
+                    )
+                )
+                count++
+                fieldsChanged = true
+            } else {
+                newStaticFields.add(f)
+            }
+        }
+
+        fun rewriteMethod(m: com.android.tools.smali.dexlib2.iface.Method): com.android.tools.smali.dexlib2.iface.Method {
+            val impl = m.implementation ?: return m
+            var methodChanged = false
+            val insns = impl.instructions.toList()
+            for (insn in insns) {
+                if ((insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+                    insn is ReferenceInstruction && (insn.reference as? StringReference)?.string == oldValue
+                ) {
+                    methodChanged = true
+                    break
+                }
+            }
+            if (!methodChanged) return m
+            val mutable = MutableMethodImplementation(impl)
+            val mInsns = mutable.instructions
+            for (i in mInsns.indices) {
+                val insn = mInsns[i]
+                if ((insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+                    insn is ReferenceInstruction && (insn.reference as? StringReference)?.string == oldValue
+                ) {
+                    val reg = (insn as OneRegisterInstruction).registerA
+                    val replacement = if (insn.opcode == Opcode.CONST_STRING_JUMBO) {
+                        BuilderInstruction31c(Opcode.CONST_STRING_JUMBO, reg, ImmutableStringReference(newValue))
+                    } else {
+                        BuilderInstruction21c(Opcode.CONST_STRING, reg, ImmutableStringReference(newValue))
+                    }
+                    mutable.replaceInstruction(i, replacement)
+                    count++
+                }
+            }
+            return ImmutableMethod(
+                m.definingClass,
+                m.name,
+                m.parameters,
+                m.returnType,
+                m.accessFlags,
+                m.annotations,
+                m.hiddenApiRestrictions,
+                mutable
+            )
+        }
+
+        val beforeCount = count
+        val newDirect = cls.directMethods.map(::rewriteMethod)
+        val newVirtual = cls.virtualMethods.map(::rewriteMethod)
+        if (!fieldsChanged && count == beforeCount) {
+            return cls to 0
+        }
+        return ImmutableClassDef(
+            cls.type,
+            cls.accessFlags,
+            cls.superclass,
+            cls.interfaces,
+            cls.sourceFile,
+            cls.annotations,
+            if (fieldsChanged) newStaticFields else cls.staticFields,
+            cls.instanceFields,
+            newDirect,
+            newVirtual
+        ) to count
     }
 
     internal fun exceedsDexLimit(methodCount: Int, fieldCount: Int, typeCount: Int): Boolean =

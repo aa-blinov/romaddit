@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-version="0.1.0">
+<html lang="en" data-version="0.2.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,7 +29,7 @@
     "name": "Romaddit",
     "operatingSystem": "Android",
     "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "0.1.0",
+    "softwareVersion": "0.2.0",
     "license": "https://opensource.org/licenses/MIT",
     "codeRepository": "https://github.com/aa-blinov/romaddit",
     "description": "Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz."
@@ -44,7 +44,7 @@
       <a class="brand" href="#top" aria-label="Romaddit home" data-i18n-aria-label="brandAria">
         <img src="assets/app-icon-96.webp" width="32" height="32" decoding="async" alt="">
         <span>Romaddit</span>
-        <span class="brand-ver" data-version-label>v0.1.0</span>
+        <span class="brand-ver" data-version-label>v0.2.0</span>
       </a>
 
       <div class="nav-links" id="nav-links" data-nav-links>
@@ -60,7 +60,7 @@
           <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="true">EN</button>
           <button type="button" class="lang-btn" data-lang-btn="ru" aria-pressed="false">RU</button>
         </div>
-        <a class="btn btn-dark btn-nav" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-i18n="navDownload">Download APK</a>
+        <a class="btn btn-dark btn-nav" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-full-0.2.0.apk" data-i18n="navDownload">Download APK</a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
           <span class="nav-toggle-label" data-i18n="navMenu">Menu</span>
           <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
@@ -76,8 +76,8 @@
         <h1 data-i18n="heroTitle">Take back control of Reddit.</h1>
         <p class="hero-lede" data-i18n="heroLede">Open-source native Android mod for Reddit without root or LSPatch. Cuts feed and comment ads, drops telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-release-asset="full" data-i18n="downloadFull">Download APK</a>
-          <a class="btn btn-secondary btn-large" href="#install" data-i18n="howToInstall">How to install</a>
+          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-full-0.2.0.apk" data-release-asset="full" data-i18n="downloadFull">Download Full APK</a>
+          <a class="btn btn-secondary btn-large" data-release-asset="clone" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-clone-0.2.0.apk" data-i18n="downloadClone">Download Clone APK</a>
         </div>
         <p class="hero-note">
           <span data-i18n="heroNote">Self-signed open-source APK, not affiliated with Reddit or Google. Modifying the app carries account risk, so use a secondary account.</span>
@@ -221,7 +221,7 @@
     <section class="section-band wrap" id="all-features" aria-labelledby="all-features-heading">
       <div class="section-head">
         <h2 id="all-features-heading" data-i18n="allTitle">Complete list of capabilities</h2>
-        <p data-i18n="allSub">All toggles and runtime guarantees included in Romaddit 0.1.0, matched directly to RomadditPrefs.kt.</p>
+        <p data-i18n="allSub">All toggles and runtime guarantees included in Romaddit 0.2.0, matched directly to RomadditPrefs.kt.</p>
       </div>
 
       <div class="spec-grid">
@@ -247,9 +247,9 @@
           <h3 data-i18n="grpMedia">Media and In-App Controls</h3>
           <ul class="spec-list">
             <li><strong data-i18n="fWatermarkT">Remove Watermarks</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fWatermarkD">Forces clean gallery downloads without Reddit attribution banners and skips watermarked clipboard copies.</span></li>
-            <li><strong data-i18n="fRedgifsT">Redgifs Audio</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRedgifsD">Resolves Redgifs HD/SD MP4 streams via the Redgifs v2 API inside ExoPlayer data sources so Redgifs videos play with native stereo sound.</span></li>
+            <li><strong data-i18n="fRedgifsT">Redgifs Audio</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRedgifsD">Resolves Redgifs HD/SD MP4 streams via the Redgifs v2 API for both ExoPlayer playback and video downloads with native stereo sound.</span></li>
             <li><strong data-i18n="fRefreshT">120+ Hz Refresh Rate</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRefreshD">Requests the highest matching Display.Mode, enables touch frame-rate boost on Android 14+, and blocks Media3 Surface.setFrameRate from dropping to 60 Hz during video autoplay.</span></li>
-            <li><strong data-i18n="fSettingsT">In-App Settings Menu</strong><span data-i18n="fSettingsD">Adds a floating Romaddit pill button inside Reddit User Settings plus an ADB broadcast trigger (dev.romaddit.mod.OPEN_SETTINGS).</span></li>
+            <li><strong data-i18n="fSettingsT">In-App Settings Menu</strong><span data-i18n="fSettingsD">Adds a native Romaddit row at the top of Reddit Settings under General plus an ADB broadcast trigger (dev.romaddit.mod.OPEN_SETTINGS).</span></li>
             <li><strong data-i18n="fCountersT">Live Session Counters</strong><span data-i18n="fCountersD">Tracks ads removed, recommendations hidden, clutter dropped, telemetry blocked, watermarks stripped, and links cleaned right inside the dialog.</span></li>
             <li><strong data-i18n="fEmailAuthT">Email-Only Login</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fEmailAuthD">Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds while keeping Email/Username and Magic Link login.</span></li>
             <li><strong data-i18n="fBrowserLoginT">Browser Login</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fBrowserLoginD">Opens Reddit web login inside an embedded WebView overlay and passes the authenticated session into the app without Play Integrity or API setup.</span></li>
@@ -260,7 +260,7 @@
           <h3 data-i18n="grpArch">Architecture and Upgrades</h3>
           <ul class="spec-list">
             <li><strong data-i18n="fNativeT">Native DEX Bytecode Patch</strong><span data-i18n="fNativeD">R8-shrunk payload injected straight into a new DEX file with zero Xposed/LSPatch runtime overhead and pure java.* hot paths immune to host kotlin-stdlib stripping.</span></li>
-            <li><strong data-i18n="fAnchorsT">Dynamic Base-APK Upgrades</strong><span data-i18n="fAnchorsD">23 structural anchors and dynamic symbol resolution stamp 15 HostSymbols at patch time with zero hardcoded obfuscated names.</span></li>
+            <li><strong data-i18n="fAnchorsT">Dynamic Base-APK Upgrades</strong><span data-i18n="fAnchorsD">26 structural anchors and dynamic symbol resolution stamp 15 HostSymbols at patch time with zero hardcoded obfuscated names.</span></li>
             <li><strong data-i18n="fAlignT">ART Profiles and 16 KiB Alignment</strong><span data-i18n="fAlignD">Remaps P010 baseline.prof and M002 baseline.profm with a synthetic payload profile, aligns ZIP pages to 16 KiB, and signs with a persistent local keystore.</span></li>
           </ul>
         </div>
@@ -270,24 +270,40 @@
     <section class="surface-band" id="downloads" aria-labelledby="downloads-heading">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="downloads-heading" data-i18n="buildsTitle">Download Romaddit</h2>
-          <p data-i18n="buildsSub">One ready-to-install APK for arm64-v8a Android with no adb, root, or LSPatch required.</p>
+          <h2 id="downloads-heading" data-i18n="buildsTitle">Choose your build</h2>
+          <p data-i18n="buildsSub">Both APKs carry all 10 features for arm64-v8a Android and install directly without adb, root, or LSPatch.</p>
         </div>
 
-        <div class="builds-grid builds-grid-single">
+        <div class="builds-grid">
           <article class="build-card build-card-primary">
-            <p class="build-tag" data-i18n="buildFullTag">Ready to install</p>
-            <h3>Romaddit Full APK</h3>
-            <p class="build-file" data-release-filename="full">romaddit-full-0.1.0.apk</p>
-            <p class="build-desc" data-i18n="buildFullDesc">Single standalone APK for arm64-v8a Android with all 10 features built in. Uses com.reddit.frontpage so Reddit links open natively.</p>
+            <p class="build-tag" data-i18n="buildFullTag">Replaces Reddit</p>
+            <h3>Full APK</h3>
+            <p class="build-file" data-release-filename="full">romaddit-full-0.2.0.apk</p>
+            <p class="build-desc" data-i18n="buildFullDesc">Uses package com.reddit.frontpage so Reddit links and share targets open natively.</p>
             <ul class="build-points">
               <li data-i18n="bf1">Remove stock Reddit once before the first install</li>
               <li data-i18n="bf2">Install directly on your phone with no adb, root, or LSPatch</li>
               <li data-i18n="bf3">Future updates install over the existing app without losing login</li>
             </ul>
             <div class="build-actions">
-              <a class="btn btn-primary" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-i18n="downloadFull">Download APK</a>
-              <a class="inline-link" data-release-asset="full-sha256" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk.sha256">SHA-256</a>
+              <a class="btn btn-primary" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-full-0.2.0.apk" data-i18n="downloadFull">Download Full APK</a>
+              <a class="inline-link" data-release-asset="full-sha256" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-full-0.2.0.apk.sha256">SHA-256</a>
+            </div>
+          </article>
+
+          <article class="build-card">
+            <p class="build-tag" data-i18n="buildCloneTag">Side by side</p>
+            <h3>Clone APK</h3>
+            <p class="build-file" data-release-filename="clone">romaddit-clone-0.2.0.apk</p>
+            <p class="build-desc" data-i18n="buildCloneDesc">Uses package com.romaddit.clone with custom icon and label Romaddit Clone to coexist with official Reddit.</p>
+            <ul class="build-points">
+              <li data-i18n="bc1">No need to uninstall stock Reddit</li>
+              <li data-i18n="bc2">Separate app icon, storage, and login session</li>
+              <li data-i18n="bc3">Practical for testing with a secondary account</li>
+            </ul>
+            <div class="build-actions">
+              <a class="btn btn-secondary" data-release-asset="clone" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-clone-0.2.0.apk" data-i18n="downloadClone">Download Clone APK</a>
+              <a class="inline-link" data-release-asset="clone-sha256" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-clone-0.2.0.apk.sha256">SHA-256</a>
             </div>
           </article>
         </div>
@@ -302,23 +318,24 @@
       <div class="install-grid">
         <article class="install-step">
           <span class="step-num" aria-hidden="true">01</span>
-          <h3 data-i18n="step1Title">Download the APK</h3>
-          <p data-i18n="step1Text">Save the single APK right on your phone from the latest GitHub release.</p>
+          <h3 data-i18n="step1Title">Download an APK</h3>
+          <p data-i18n="step1Text">Pick Full to replace Reddit, or Clone to keep both apps installed side by side.</p>
           <div class="step-links">
-            <a class="inline-link" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-i18n="step1FullLink">romaddit-full-0.1.0.apk</a>
+            <a class="inline-link" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-full-0.2.0.apk" data-i18n="step1FullLink">romaddit-full-0.2.0.apk</a>
+            <a class="inline-link" data-release-asset="clone" href="https://github.com/aa-blinov/romaddit/releases/download/v0.2.0/romaddit-clone-0.2.0.apk" data-i18n="step1CloneLink">romaddit-clone-0.2.0.apk</a>
           </div>
         </article>
 
         <article class="install-step">
           <span class="step-num" aria-hidden="true">02</span>
           <h3 data-i18n="step2Title">Install directly on your phone</h3>
-          <p data-i18n="step2Text">Uninstall stock Reddit once before the first install, then tap the downloaded APK. Later updates install right over it and keep your login intact.</p>
+          <p data-i18n="step2Text">For Full, uninstall stock Reddit once before the first install. For Clone, just tap the APK. Later updates install right over it and keep your login intact.</p>
         </article>
 
         <article class="install-step">
           <span class="step-num" aria-hidden="true">03</span>
           <h3 data-i18n="step3Title">Sign in and tweak settings</h3>
-          <p data-i18n="step3Text">Sign in via Log in via browser, then open You, Settings, and tap the orange Romaddit button to toggle any of the 10 features.</p>
+          <p data-i18n="step3Text">Sign in via Log in via browser, then open You, Settings, and tap the native Romaddit row at the top of General to toggle any of the 10 features.</p>
         </article>
       </div>
     </section>
@@ -327,24 +344,24 @@
       <div class="faq-layout">
         <div class="faq-intro">
           <h2 id="faq-heading" data-i18n="faqTitle">FAQ</h2>
-          <p data-i18n="faqSub">Practical answers about compatibility, updates, and known limits.</p>
+          <p data-i18n="faqSub">Practical answers about compatibility, builds, and known limits.</p>
         </div>
         <div class="faq-list">
           <details name="faq">
             <summary><span data-i18n="faq1Q">Do I need root, adb, or LSPatch?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq1A">No. Romaddit is a single standalone APK for 64-bit arm64-v8a Android phones and installs just like any regular app.</p></div>
+            <div class="faq-body"><p data-i18n="faq1A">No. Both Full and Clone are single standalone APKs for 64-bit arm64-v8a Android phones and install just like regular apps.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq2Q">Which Reddit version is inside?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) verified on Android 15. Disable Google Play auto-updates so the store does not overwrite Romaddit.</p></div>
+            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) verified on Android 15. Disable Google Play auto-updates so the store does not overwrite the Full build.</p></div>
           </details>
           <details name="faq">
-            <summary><span data-i18n="faq3Q">How do updates work?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq3A">Download the newer APK from this page and tap it to install over the existing app. Every release uses the same signing key so your login and settings stay intact.</p></div>
+            <summary><span data-i18n="faq3Q">Full or Clone: which build should I pick?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq3A">Pick Clone if you want to keep official Reddit or test with a secondary account first. Pick Full if you want Romaddit as your single Reddit client.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq4Q">Why does Android show an unknown developer warning?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq4A">Romaddit is self-signed outside Google Play. Check the SHA-256 checksum on GitHub Releases before installing.</p></div>
+            <div class="faq-body"><p data-i18n="faq4A">Romaddit APKs are self-signed outside Google Play. Check the SHA-256 checksum on GitHub Releases before installing.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq5Q">Does Romaddit collect any data?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -361,7 +378,7 @@
         </div>
         <div class="disclaimer-copy">
           <p data-i18n="disc1">Independent, self-signed project, not affiliated with Reddit, Inc. or Google. Android's unknown developer warning is expected during installation.</p>
-          <p data-i18n="disc2">romaddit-full-0.1.0.apk is provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.</p>
+          <p data-i18n="disc2">romaddit-full-0.2.0.apk and romaddit-clone-0.2.0.apk are provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.</p>
         </div>
       </div>
     </section>

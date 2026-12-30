@@ -5,6 +5,21 @@ All notable changes to Romaddit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-30
+
+### Added
+- **Native `Romaddit` row inside Reddit Settings**: Repurposed the hidden `employeeonly` Compose `UserSettingsItem` inside `UserSettingsScreen` (`General` section, order `-100`) with a dynamically resolved native `icon_tools` wrench leading icon (`IconEnum` -> `Function2` switch -> `ComposableLambda` singleton), replacing the floating orange overlay pill.
+- **Side-by-side Clone APK (`romaddit-clone-0.2.0.apk`)**: Package `com.romaddit.clone`, label `Romaddit Clone`, custom Romaddit launcher icon, rewritten manifest authorities/permissions/`taskAffinity`, `provider_authority_file`, `account_type`, and 31 `"com.reddit.account"` string literals across host DEX files (`scripts/prepare-clone-host.py` + `:patcher --clone-account-type`). Installs and runs cleanly alongside `com.reddit.frontpage`.
+- **Redgifs video downloads with audio**: Added `RedgifsDownloadInterceptor` and `DownloadFileParams` (`Lg3h;`) constructor hook (`download_file_params_init`) so saving a Redgifs video resolves the real HD/SD MP4 with stereo sound and CDN headers.
+- Fresh `720x1600` Settings screenshot on `site/` showing `v0.2.0` and all 10 toggles.
+
+### Improved
+- Reduced Redgifs API resolution timeouts (`1800 ms` connect / `2500 ms` read, `1800 ms` blocking playback wait) so blocked networks fall back quickly instead of stalling video start.
+- Anchor/hook totals updated to `26/26 EXACT_UNIQUE` anchors and `30/30` applied hooks across `classes12.dex` (`42` classes, `113 KiB`, `Missing host ABI refs: 0/0`, `Cross-DEX collisions: 0`).
+
+### Verified
+- Android 15 emulator (`romagram_api35`): `com.reddit.frontpage` and `com.romaddit.clone` installed side-by-side; native `Romaddit` row verified at top of `General` opening `SettingsDialog v0.2.0` with all 10 toggles; Clone cold-launched cleanly to `IntroductionActivity` with zero crashes while keeping Full login intact.
+
 ## [0.1.0] - 2026-12-30
 
 ### Added

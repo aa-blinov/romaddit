@@ -58,6 +58,9 @@ object PatchAnchors {
     const val DEFAULT_HTTP_DATA_SOURCE = "Lunf;"
     const val REDDIT_VIDEO_DATA_SOURCE = "Lwmb0;"
     const val VIDEO_SURFACE_FRAME_RATE = "Lxg0;"
+    const val SETTINGS_TEST_CRASH_ITEM = "Lcom/reddit/settings/usersettings/employeeonly/a;"
+    const val SETTINGS_TEST_CRASH_CLICK = "Lcom/reddit/settings/usersettings/employeeonly/SendTestCrashUserSettingsItem\$Content\$1\$1;"
+    const val DOWNLOAD_FILE_PARAMS = "Lg3h;"
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
         ClassAnchor(
@@ -549,6 +552,87 @@ object PatchAnchors {
                     knownReturnType = "V",
                     isStatic = true,
                     requiredStrings = setOf("Failed to call Surface.setFrameRate")
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "settings_test_crash_item",
+            knownDescriptor = SETTINGS_TEST_CRASH_ITEM,
+            isObfuscated = true,
+            requiredPackagePrefix = "Lcom/reddit/settings/usersettings/employeeonly/",
+            requiredStrings = setOf("key_pref_send_test_crash"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "settings_item_section",
+                    knownName = "b",
+                    knownParams = emptyList(),
+                    knownReturnType = "Lcom/reddit/settings/usersettings/UserSettingsSection;",
+                    isStatic = false
+                ),
+                MethodAnchor(
+                    siteId = "settings_item_order",
+                    knownName = "getOrder",
+                    knownParams = emptyList(),
+                    knownReturnType = "I",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                ),
+                MethodAnchor(
+                    siteId = "settings_item_visibility",
+                    knownName = "getVisibility",
+                    knownParams = emptyList(),
+                    knownReturnType = "*",
+                    requiredReturnType = null,
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                ),
+                MethodAnchor(
+                    siteId = "settings_item_content",
+                    knownName = "d",
+                    knownParams = listOf("*", "*", "I"),
+                    knownReturnType = "V",
+                    isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "settings_test_crash_click",
+            knownDescriptor = SETTINGS_TEST_CRASH_CLICK,
+            isObfuscated = false,
+            requiredPackagePrefix = "Lcom/reddit/settings/usersettings/employeeonly/",
+            requiredStrings = setOf("onSendTestCrashClick", "Test crash"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "settings_item_click_invoke",
+                    knownName = "invoke",
+                    knownParams = emptyList(),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "download_file_params",
+            knownDescriptor = DOWNLOAD_FILE_PARAMS,
+            isObfuscated = true,
+            requiredStrings = setOf(
+                "DownloadFileParams(screen=",
+                ", uri=",
+                ", showOnCompleteNotification="
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "download_file_params_init",
+                    knownName = "<init>",
+                    knownParams = listOf(
+                        "Lcom/reddit/screen/BaseScreen;",
+                        "Ljava/lang/String;",
+                        "Z",
+                        "Lkotlin/jvm/functions/Function1;"
+                    ),
+                    knownReturnType = "V",
+                    isStatic = false
                 )
             )
         )

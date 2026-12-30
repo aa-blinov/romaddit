@@ -110,6 +110,8 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn(f'"softwareVersion": "{version}"', html)
         self.assertIn(f"romaddit-full-{version}.apk", html)
         self.assertIn(f"romaddit-full-{version}.apk.sha256", html)
+        self.assertIn(f"romaddit-clone-{version}.apk", html)
+        self.assertIn(f"romaddit-clone-{version}.apk.sha256", html)
         self.assertIn(f"## [{version}]", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
 

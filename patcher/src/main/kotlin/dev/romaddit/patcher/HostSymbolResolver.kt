@@ -7,7 +7,12 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -35,7 +40,13 @@ data class HostSymbolsResolved(
     val videoMp4DetailsField: String,
     val videoMediaSynthesisField: String,
     val commentAdErrorType: String,
-    val commentAdWrapperType: String
+    val commentAdWrapperType: String,
+    val visibleVisibilityOwner: String,
+    val visibleVisibilityFieldName: String,
+    val visibleVisibilityFieldType: String,
+    val settingsIconOwner: String,
+    val settingsIconFieldName: String,
+    val settingsIconFieldType: String
 )
 
 /**
@@ -64,6 +75,10 @@ object HostSymbolResolver {
     private const val VIDEO_MEDIA_SYNTHESIS_MARKER = ", mediaSynthesis="
     private const val VIDEO_TYPE_ENUM_DESC = "Lcom/reddit/feeds/model/VideoElement\$Type;"
     private const val NO_AD_RESULT_STRING = "No ad result available"
+    private const val ICON_ENUM_DESC = "Lcom/reddit/ui/compose/icons/IconEnum;"
+    private const val COMPOSE_LAMBDA_DESC = "Landroidx/compose/runtime/internal/a;"
+    private const val FUNCTION2_DESC = "Lkotlin/jvm/functions/Function2;"
+    private val SETTINGS_ICON_PRIORITY = listOf("Tools", "Settings", "Mod")
 
     fun resolve(hostApk: File, report: ResolutionReport): HostSymbolsResolved {
         val commentAdTarget = report.byId("comment_ad_repository")
@@ -71,6 +86,9 @@ object HostSymbolResolver {
             ?: throw IllegalStateException("comment_ad_repository did not resolve uniquely")
         val commentAdMethod = commentAdTarget.resolvedMethodDetails["comment_ad_repository_retrieve"]
             ?: throw IllegalStateException("comment_ad_repository_retrieve method missing")
+        val settingsItemTarget = report.byId("settings_test_crash_item")
+        val settingsItemDesc = settingsItemTarget.resolvedDescriptor
+            ?: throw IllegalStateException("settings_test_crash_item did not resolve uniquely")
 
         var adPostFilterOwner: String? = null
         var devvitFilterOwner: String? = null
@@ -86,14 +104,17 @@ object HostSymbolResolver {
             REC_CONTEXT_MAPPER_2,
             SURVEY_MAPPER_2,
             METADATA_MAPPER_2,
-            commentAdDesc
+            commentAdDesc,
+            settingsItemDesc
         )
 
         val ownerClasses = HashMap<String, ClassDef>()
         var commentAdClassDef: ClassDef? = null
         var videoElementDef: ClassDef? = null
+        var settingsItemInterfaceDesc: String? = null
+        var iconEnumDef: ClassDef? = null
 
-        // Pass 1: find coroutine/mapper classes and comment ad repository.
+        // Pass 1: find coroutine/mapper classes, comment ad repository, and IconEnum.
         ZipFile(hostApk).use { zf ->
             val dexEntries = zf.entries().asSequence()
                 .filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
@@ -104,6 +125,9 @@ object HostSymbolResolver {
                 for (cls in dex.classes) {
                     if (videoElementDef == null && isVideoElementClass(cls)) {
                         videoElementDef = cls
+                    }
+                    if (iconEnumDef == null && cls.type == ICON_ENUM_DESC) {
+                        iconEnumDef = cls
                     }
                     if (cls.type !in interestingConts) continue
                     when (cls.type) {
@@ -121,7 +145,22 @@ object HostSymbolResolver {
                     if (cls.type == commentAdDesc) {
                         commentAdClassDef = cls
                     }
+                    if (cls.type == settingsItemDesc) {
+                        settingsItemInterfaceDesc = cls.interfaces.firstOrNull()
+                    }
                 }
+            }
+        }
+
+        val iconFieldCandidates = iconEnumDef?.let { extractIconFieldCandidates(it) }
+            ?: emptyMap()
+        val targetFieldToPriority = HashMap<String, Int>()
+        val targetIconTypes = HashSet<String>()
+        SETTINGS_ICON_PRIORITY.forEachIndexed { priority, name ->
+            val fields = iconFieldCandidates[name] ?: return@forEachIndexed
+            for (ref in fields) {
+                targetFieldToPriority["${ref.definingClass}->${ref.name}:${ref.type}"] = priority
+                targetIconTypes.add(ref.type)
             }
         }
 
@@ -132,8 +171,12 @@ object HostSymbolResolver {
         val resolvedMetadataCellDesc = metadataCellDesc
             ?: throw IllegalStateException("Could not resolve metadata cell from $METADATA_MAPPER_2")
 
-        // Pass 2: inspect AdPostFilter, DevvitPostFilter, and metadata cell classes.
+        // Pass 2: inspect AdPostFilter, DevvitPostFilter, metadata cell, UserSettingsItem interface,
+        // and Function2 switch lambdas rendering candidate settings icons.
         var metadataCellDef: ClassDef? = null
+        var settingsItemInterfaceDef: ClassDef? = null
+        val iconLambdaCandidates = HashMap<Int, MutableList<Pair<String, Int>>>()
+        val composeSingletonClasses = ArrayList<ClassDef>()
         ZipFile(hostApk).use { zf ->
             val dexEntries = zf.entries().asSequence()
                 .filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
@@ -148,9 +191,24 @@ object HostSymbolResolver {
                     if (cls.type == resolvedMetadataCellDesc) {
                         metadataCellDef = cls
                     }
+                    if (settingsItemInterfaceDesc != null && cls.type == settingsItemInterfaceDesc) {
+                        settingsItemInterfaceDef = cls
+                    }
+                    if (targetFieldToPriority.isNotEmpty() && FUNCTION2_DESC in cls.interfaces) {
+                        collectIconLambdaCases(cls, targetFieldToPriority, targetIconTypes, iconLambdaCandidates)
+                    }
+                    if (targetFieldToPriority.isNotEmpty() && hasPublicStaticComposeLambda(cls)) {
+                        composeSingletonClasses.add(cls)
+                    }
                 }
             }
         }
+
+        val settingsIconFieldRef = resolveSettingsIconSingleton(composeSingletonClasses, iconLambdaCandidates)
+            ?: throw IllegalStateException(
+                "Could not resolve native settings icon singleton from $ICON_ENUM_DESC " +
+                    "(candidates=${iconFieldCandidates.keys}, lambdas=$iconLambdaCandidates)"
+            )
 
         val adPostDesc = ownerClasses[adFilterDesc]?.let { extractAdPostClass(it) }
             ?: throw IllegalStateException("Could not resolve AdPost element class from $adFilterDesc")
@@ -176,6 +234,8 @@ object HostSymbolResolver {
         val (errorType, wrapperType) = commentAdClassDef?.let {
             extractCommentAdErrorPair(it, commentAdMethod)
         } ?: throw IllegalStateException("Could not resolve comment-ad error wrapper from $commentAdDesc")
+        val visFieldRef = settingsItemInterfaceDef?.let { extractVisibleVisibilityField(it) }
+            ?: throw IllegalStateException("Could not resolve default visible field from $settingsItemInterfaceDesc")
 
         return HostSymbolsResolved(
             adPostClass = descriptorToDotName(adPostDesc),
@@ -200,8 +260,279 @@ object HostSymbolResolver {
             videoMp4DetailsField = videoMp4DetailsField,
             videoMediaSynthesisField = videoMediaSynthesisField,
             commentAdErrorType = errorType,
-            commentAdWrapperType = wrapperType
+            commentAdWrapperType = wrapperType,
+            visibleVisibilityOwner = visFieldRef.definingClass,
+            visibleVisibilityFieldName = visFieldRef.name,
+            visibleVisibilityFieldType = visFieldRef.type,
+            settingsIconOwner = settingsIconFieldRef.definingClass,
+            settingsIconFieldName = settingsIconFieldRef.name,
+            settingsIconFieldType = settingsIconFieldRef.type
         )
+    }
+
+    private fun hasPublicStaticComposeLambda(cls: ClassDef): Boolean {
+        if (!AccessFlags.PUBLIC.isSet(cls.accessFlags)) return false
+        return cls.staticFields.any {
+            it.type == COMPOSE_LAMBDA_DESC && AccessFlags.PUBLIC.isSet(it.accessFlags)
+        }
+    }
+
+    private fun extractIconFieldCandidates(iconEnum: ClassDef): Map<String, List<FieldReference>> {
+        val clinit = iconEnum.directMethods.firstOrNull { it.name == "<clinit>" && it.parameterTypes.isEmpty() }
+            ?: return emptyMap()
+        val impl = clinit.implementation ?: return emptyMap()
+        val targetNames = SETTINGS_ICON_PRIORITY.toSet()
+        val insns = impl.instructions.toList()
+        val intRegs = HashMap<Int, Int>()
+        val ordinals = LinkedHashMap<String, Int>()
+
+        for (i in insns.indices) {
+            val insn = insns[i]
+            trackIntRegister(insn, intRegs)
+            if (insn.opcode == Opcode.CONST_STRING && insn is ReferenceInstruction) {
+                val str = (insn.reference as? StringReference)?.string ?: continue
+                if (str !in targetNames) continue
+                val end = minOf(insns.size, i + 6)
+                for (j in i + 1 until end) {
+                    val next = insns[j]
+                    trackIntRegister(next, intRegs)
+                    if (next.opcode == Opcode.INVOKE_DIRECT && next is ReferenceInstruction &&
+                        next is FiveRegisterInstruction
+                    ) {
+                        val ref = next.reference as? MethodReference ?: continue
+                        if (ref.definingClass == ICON_ENUM_DESC &&
+                            ref.name == "<init>" &&
+                            ref.parameterTypes.map(CharSequence::toString) ==
+                            listOf("Ljava/lang/String;", "I", FUNCTION2_DESC)
+                        ) {
+                            val ord = intRegs[next.registerE]
+                            if (ord != null) {
+                                ordinals[str] = ord
+                            }
+                            break
+                        }
+                    }
+                }
+            }
+        }
+
+        val result = LinkedHashMap<String, List<FieldReference>>()
+        for ((name, ordinal) in ordinals) {
+            val lambdaName = "_init_\$lambda\$$ordinal"
+            val lambdaMethod = iconEnum.directMethods.firstOrNull {
+                it.name == lambdaName && it.parameterTypes.size == 2 && it.returnType.startsWith("L")
+            } ?: continue
+            val lambdaImpl = lambdaMethod.implementation ?: continue
+            val iconType = lambdaMethod.returnType
+            val fields = ArrayList<FieldReference>()
+            for (insn in lambdaImpl.instructions) {
+                if (insn.opcode == Opcode.SGET_OBJECT && insn is ReferenceInstruction) {
+                    val fRef = insn.reference as? FieldReference ?: continue
+                    if (fRef.type == iconType) {
+                        fields.add(fRef)
+                    }
+                }
+            }
+            if (fields.isNotEmpty()) {
+                result[name] = fields
+            }
+        }
+        return result
+    }
+
+    private fun collectIconLambdaCases(
+        cls: ClassDef,
+        targetFieldToPriority: Map<String, Int>,
+        targetIconTypes: Set<String>,
+        out: MutableMap<Int, MutableList<Pair<String, Int>>>
+    ) {
+        val invoke = cls.virtualMethods.firstOrNull {
+            it.name == "invoke" &&
+                it.returnType == "Ljava/lang/Object;" &&
+                it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;", "Ljava/lang/Object;")
+        } ?: return
+        val impl = invoke.implementation ?: return
+        val insns = impl.instructions.toList()
+        if (insns.isEmpty()) return
+
+        // Map instruction index -> code unit offset and payload offset -> SwitchPayload.
+        val offsets = IntArray(insns.size)
+        val payloadByOffset = HashMap<Int, SwitchPayload>()
+        var curOffset = 0
+        for (i in insns.indices) {
+            offsets[i] = curOffset
+            val insn = insns[i]
+            if (insn is SwitchPayload) {
+                payloadByOffset[curOffset] = insn
+            }
+            curOffset += insn.codeUnits
+        }
+
+        // Parse packed/sparse switch targets into sorted (caseStartOffset, key) entries.
+        val caseEntries = ArrayList<Pair<Int, Int>>()
+        for (i in insns.indices) {
+            val insn = insns[i]
+            if (insn.opcode == Opcode.PACKED_SWITCH || insn.opcode == Opcode.SPARSE_SWITCH) {
+                val rel = when (insn) {
+                    is com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction -> insn.codeOffset
+                    else -> continue
+                }
+                val switchOffset = offsets[i]
+                val payload = payloadByOffset[switchOffset + rel] ?: continue
+                for (elem in payload.switchElements) {
+                    caseEntries.add((switchOffset + elem.offset) to elem.key)
+                }
+            }
+        }
+        if (caseEntries.isEmpty()) return
+        caseEntries.sortBy { it.first }
+
+        // Map code unit offset -> instruction index for slicing.
+        val offsetToIndex = HashMap<Int, Int>(insns.size)
+        for (i in insns.indices) {
+            offsetToIndex[offsets[i]] = i
+        }
+
+        for (i in insns.indices) {
+            val insn = insns[i]
+            if (insn.opcode != Opcode.SGET_OBJECT || insn !is ReferenceInstruction) continue
+            val fRef = insn.reference as? FieldReference ?: continue
+            val priority = targetFieldToPriority["${fRef.definingClass}->${fRef.name}:${fRef.type}"] ?: continue
+            val refOffset = offsets[i]
+
+            // Find enclosing switch case [caseStart, nextCaseStart).
+            var caseIdx = -1
+            for (c in caseEntries.indices) {
+                if (caseEntries[c].first <= refOffset) {
+                    caseIdx = c
+                } else {
+                    break
+                }
+            }
+            if (caseIdx < 0) continue
+            val caseStart = caseEntries[caseIdx].first
+            val caseKey = caseEntries[caseIdx].second
+            val caseEnd = if (caseIdx + 1 < caseEntries.size) caseEntries[caseIdx + 1].first else curOffset
+            val startInsnIdx = offsetToIndex[caseStart] ?: continue
+            val endInsnIdx = (startInsnIdx until insns.size).firstOrNull { offsets[it] >= caseEnd } ?: insns.size
+
+            var hasConstString = false
+            var hasIconCall = false
+            for (k in startInsnIdx until endInsnIdx) {
+                val sliceInsn = insns[k]
+                if (sliceInsn.opcode == Opcode.CONST_STRING || sliceInsn.opcode == Opcode.CONST_STRING_JUMBO) {
+                    hasConstString = true
+                    break
+                }
+                if ((sliceInsn.opcode == Opcode.INVOKE_STATIC || sliceInsn.opcode == Opcode.INVOKE_STATIC_RANGE) &&
+                    sliceInsn is ReferenceInstruction
+                ) {
+                    val mRef = sliceInsn.reference as? MethodReference ?: continue
+                    if (mRef.returnType == "V" &&
+                        mRef.parameterTypes.size == 8 &&
+                        mRef.parameterTypes[0].toString() in targetIconTypes &&
+                        mRef.parameterTypes[1].toString() == "Ljava/lang/String;"
+                    ) {
+                        hasIconCall = true
+                    }
+                }
+            }
+            if (!hasConstString && hasIconCall) {
+                val list = out.getOrPut(priority) { ArrayList() }
+                val pair = cls.type to caseKey
+                if (pair !in list) {
+                    list.add(pair)
+                }
+            }
+        }
+    }
+
+    private fun resolveSettingsIconSingleton(
+        singletonClasses: List<ClassDef>,
+        candidatesByPriority: Map<Int, List<Pair<String, Int>>>
+    ): FieldReference? {
+        for (priority in SETTINGS_ICON_PRIORITY.indices) {
+            val candidates = candidatesByPriority[priority] ?: continue
+            val wantedByClass = HashMap<String, MutableSet<Int>>()
+            for ((clsType, caseKey) in candidates) {
+                wantedByClass.getOrPut(clsType) { HashSet() }.add(caseKey)
+            }
+            for (cls in singletonClasses) {
+                val clinit = cls.directMethods.firstOrNull {
+                    it.name == "<clinit>" && it.parameterTypes.isEmpty()
+                } ?: continue
+                val impl = clinit.implementation ?: continue
+                val publicStaticFields = cls.staticFields
+                    .filter { it.type == COMPOSE_LAMBDA_DESC && AccessFlags.PUBLIC.isSet(it.accessFlags) }
+                    .map { it.name }
+                    .toSet()
+                if (publicStaticFields.isEmpty()) continue
+
+                val insns = impl.instructions.toList()
+                val intRegs = HashMap<Int, Int>()
+                for (i in insns.indices) {
+                    val insn = insns[i]
+                    trackIntRegister(insn, intRegs)
+                    if (insn.opcode == Opcode.INVOKE_DIRECT && insn is ReferenceInstruction &&
+                        insn is FiveRegisterInstruction
+                    ) {
+                        val mRef = insn.reference as? MethodReference ?: continue
+                        val wantedKeys = wantedByClass[mRef.definingClass] ?: continue
+                        if (mRef.name != "<init>" ||
+                            mRef.parameterTypes.map(CharSequence::toString) != listOf("I")
+                        ) {
+                            continue
+                        }
+                        val caseArg = intRegs[insn.registerD] ?: continue
+                        if (caseArg !in wantedKeys) continue
+                        val end = minOf(insns.size, i + 7)
+                        for (j in i + 1 until end) {
+                            val next = insns[j]
+                            if (next.opcode == Opcode.SPUT_OBJECT && next is ReferenceInstruction) {
+                                val fRef = next.reference as? FieldReference ?: continue
+                                if (fRef.definingClass == cls.type &&
+                                    fRef.type == COMPOSE_LAMBDA_DESC &&
+                                    fRef.name in publicStaticFields
+                                ) {
+                                    return fRef
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun trackIntRegister(insn: com.android.tools.smali.dexlib2.iface.instruction.Instruction, regs: MutableMap<Int, Int>) {
+        when (insn.opcode) {
+            Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST, Opcode.CONST_HIGH16 -> {
+                if (insn is OneRegisterInstruction && insn is NarrowLiteralInstruction) {
+                    regs[insn.registerA] = insn.narrowLiteral
+                }
+            }
+            Opcode.MOVE, Opcode.MOVE_FROM16, Opcode.MOVE_16 -> {
+                if (insn is TwoRegisterInstruction) {
+                    val v = regs[insn.registerB]
+                    if (v != null) regs[insn.registerA] = v else regs.remove(insn.registerA)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun extractVisibleVisibilityField(iface: ClassDef): FieldReference? {
+        val m = iface.virtualMethods.firstOrNull {
+            it.name == "getVisibility" && it.parameterTypes.isEmpty()
+        } ?: return null
+        val impl = m.implementation ?: return null
+        for (insn in impl.instructions) {
+            if (insn.opcode == Opcode.SGET_OBJECT && insn is ReferenceInstruction) {
+                return insn.reference as? FieldReference
+            }
+        }
+        return null
     }
 
     private fun extractMapperReturnType(cls: ClassDef): String? =

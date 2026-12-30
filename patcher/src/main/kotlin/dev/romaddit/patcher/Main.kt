@@ -49,6 +49,8 @@ fun main(args: Array<String>) {
                 println("  VIDEO_MEDIA_SYNTHESIS_FIELD=${symbols.videoMediaSynthesisField}")
                 println("  COMMENT_AD_ERROR_TYPE=${symbols.commentAdErrorType}")
                 println("  COMMENT_AD_WRAPPER_TYPE=${symbols.commentAdWrapperType}")
+                println("  VISIBLE_VISIBILITY=${symbols.visibleVisibilityOwner}->${symbols.visibleVisibilityFieldName}:${symbols.visibleVisibilityFieldType}")
+                println("  SETTINGS_ICON=${symbols.settingsIconOwner}->${symbols.settingsIconFieldName}:${symbols.settingsIconFieldType}")
             }
         } else {
             for (t in report.ambiguousTargets) {
@@ -72,18 +74,38 @@ fun main(args: Array<String>) {
         return
     }
 
-    if (args.size != 3) {
-        System.err.println("Usage: patcher <host-apk> <module-apk> <output-unsigned-apk>")
+    var cloneAccountType: String? = null
+    val positional = ArrayList<String>(3)
+    var argIdx = 0
+    while (argIdx < args.size) {
+        when (args[argIdx]) {
+            "--clone-account-type" -> {
+                if (argIdx + 1 >= args.size) {
+                    System.err.println("Missing value for --clone-account-type")
+                    kotlin.system.exitProcess(1)
+                }
+                cloneAccountType = args[argIdx + 1]
+                argIdx += 2
+            }
+            else -> {
+                positional.add(args[argIdx])
+                argIdx++
+            }
+        }
+    }
+
+    if (positional.size != 3) {
+        System.err.println("Usage: patcher [--clone-account-type <type>] <host-apk> <module-apk> <output-unsigned-apk>")
         System.err.println("   or: patcher --verify-anchors <host-apk>")
         System.err.println("   or: patcher --resolve-anchors <host-apk>")
         System.err.println("   or: patcher --verify-output <patched-apk>")
         kotlin.system.exitProcess(1)
     }
-    val hostApk = File(args[0])
-    val moduleApk = File(args[1])
-    val outputApk = File(args[2])
+    val hostApk = File(positional[0])
+    val moduleApk = File(positional[1])
+    val outputApk = File(positional[2])
 
-    val summary = ApkPatcher.patch(hostApk, moduleApk, outputApk)
+    val summary = ApkPatcher.patch(hostApk, moduleApk, outputApk, cloneAccountType = cloneAccountType)
     println("DONE in ${summary.elapsedMs}ms")
     println("  Patched DEX files (${summary.patchedDexFiles.size}): ${summary.patchedDexFiles.joinToString(", ")}")
     println("  Hooks applied: ${summary.appliedHooks}/${summary.expectedHooks}")

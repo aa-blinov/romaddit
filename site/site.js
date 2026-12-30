@@ -26,8 +26,8 @@
       iconAlt: "Romaddit app icon",
       heroTitle: "Take back control of Reddit.",
       heroLede: "Open-source native Android mod for Reddit without root or LSPatch. Cuts feed and comment ads, drops telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz.",
-      downloadFull: "Download APK",
-      howToInstall: "How to install",
+      downloadFull: "Download Full APK",
+      downloadClone: "Download Clone APK",
       heroNote: "Self-signed open-source APK, not affiliated with Reddit or Google. Modifying the app carries account risk, so use a secondary account.",
       viewSource: "Source on GitHub",
       showcaseTabsAria: "Preview screens",
@@ -80,11 +80,11 @@
       fWatermarkT: "Remove Watermarks",
       fWatermarkD: "Forces clean gallery downloads without Reddit attribution banners and skips watermarked clipboard copies.",
       fRedgifsT: "Redgifs Audio",
-      fRedgifsD: "Resolves Redgifs HD/SD MP4 streams via the Redgifs v2 API inside ExoPlayer data sources so Redgifs videos play with native stereo sound.",
+      fRedgifsD: "Resolves Redgifs HD/SD MP4 streams via the Redgifs v2 API for both ExoPlayer playback and video downloads with native stereo sound.",
       fRefreshT: "120+ Hz Refresh Rate",
       fRefreshD: "Requests the highest matching Display.Mode, enables touch frame-rate boost on Android 14+, and blocks Media3 Surface.setFrameRate from dropping to 60 Hz during video autoplay.",
       fSettingsT: "In-App Settings Menu",
-      fSettingsD: "Adds a floating Romaddit pill button inside Reddit User Settings plus an ADB broadcast trigger (dev.romaddit.mod.OPEN_SETTINGS).",
+      fSettingsD: "Adds a native Romaddit row at the top of Reddit Settings under General plus an ADB broadcast trigger (dev.romaddit.mod.OPEN_SETTINGS).",
       fCountersT: "Live Session Counters",
       fCountersD: "Tracks ads removed, recommendations hidden, clutter dropped, telemetry blocked, watermarks stripped, and links cleaned right inside the dialog.",
       fEmailAuthT: "Email-Only Login",
@@ -94,39 +94,45 @@
       fNativeT: "Native DEX Bytecode Patch",
       fNativeD: "R8-shrunk payload injected straight into a new DEX file with zero Xposed/LSPatch runtime overhead and pure java.* hot paths immune to host kotlin-stdlib stripping.",
       fAnchorsT: "Dynamic Base-APK Upgrades",
-      fAnchorsD: "23 structural anchors and dynamic symbol resolution stamp 15 HostSymbols at patch time with zero hardcoded obfuscated names.",
+      fAnchorsD: "26 structural anchors and dynamic symbol resolution stamp 15 HostSymbols at patch time with zero hardcoded obfuscated names.",
       fAlignT: "ART Profiles and 16 KiB Alignment",
       fAlignD: "Remaps P010 baseline.prof and M002 baseline.profm with a synthetic payload profile, aligns ZIP pages to 16 KiB, and signs with a persistent local keystore.",
-      buildsTitle: "Download Romaddit",
-      buildsSub: "One ready-to-install APK for arm64-v8a Android with no adb, root, or LSPatch required.",
-      buildFullTag: "Ready to install",
-      buildFullDesc: "Single standalone APK for arm64-v8a Android with all 10 features built in. Uses com.reddit.frontpage so Reddit links open natively.",
+      buildsTitle: "Choose your build",
+      buildsSub: "Both APKs carry all 10 features for arm64-v8a Android and install directly without adb, root, or LSPatch.",
+      buildFullTag: "Replaces Reddit",
+      buildFullDesc: "Uses package com.reddit.frontpage so Reddit links and share targets open natively.",
       bf1: "Remove stock Reddit once before the first install",
       bf2: "Install directly on your phone with no adb, root, or LSPatch",
       bf3: "Future updates install over the existing app without losing login",
+      buildCloneTag: "Side by side",
+      buildCloneDesc: "Uses package com.romaddit.clone with custom icon and label Romaddit Clone to coexist with official Reddit.",
+      bc1: "No need to uninstall stock Reddit",
+      bc2: "Separate app icon, storage, and login session",
+      bc3: "Practical for testing with a secondary account",
       installTitle: "Installation",
-      step1Title: "Download the APK",
-      step1Text: "Save the single APK right on your phone from the latest GitHub release.",
+      step1Title: "Download an APK",
+      step1Text: "Pick Full to replace Reddit, or Clone to keep both apps installed side by side.",
       step1FullLink: "romaddit-full-{version}.apk",
+      step1CloneLink: "romaddit-clone-{version}.apk",
       step2Title: "Install directly on your phone",
-      step2Text: "Uninstall stock Reddit once before the first install, then tap the downloaded APK. Later updates install right over it and keep your login intact.",
+      step2Text: "For Full, uninstall stock Reddit once before the first install. For Clone, just tap the APK. Later updates install right over it and keep your login intact.",
       step3Title: "Sign in and tweak settings",
-      step3Text: "Sign in via Log in via browser, then open You, Settings, and tap the orange Romaddit button to toggle any of the 10 features.",
+      step3Text: "Sign in via Log in via browser, then open You, Settings, and tap the native Romaddit row at the top of General to toggle any of the 10 features.",
       faqTitle: "FAQ",
-      faqSub: "Practical answers about compatibility, updates, and known limits.",
+      faqSub: "Practical answers about compatibility, builds, and known limits.",
       faq1Q: "Do I need root, adb, or LSPatch?",
-      faq1A: "No. Romaddit is a single standalone APK for 64-bit arm64-v8a Android phones and installs just like any regular app.",
+      faq1A: "No. Both Full and Clone are single standalone APKs for 64-bit arm64-v8a Android phones and install just like regular apps.",
       faq2Q: "Which Reddit version is inside?",
-      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) verified on Android 15. Disable Google Play auto-updates so the store does not overwrite Romaddit.",
-      faq3Q: "How do updates work?",
-      faq3A: "Download the newer APK from this page and tap it to install over the existing app. Every release uses the same signing key so your login and settings stay intact.",
+      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) verified on Android 15. Disable Google Play auto-updates so the store does not overwrite the Full build.",
+      faq3Q: "Full or Clone: which build should I pick?",
+      faq3A: "Pick Clone if you want to keep official Reddit or test with a secondary account first. Pick Full if you want Romaddit as your single Reddit client.",
       faq4Q: "Why does Android show an unknown developer warning?",
-      faq4A: "Romaddit is self-signed outside Google Play. Check the SHA-256 checksum on GitHub Releases before installing.",
+      faq4A: "Romaddit APKs are self-signed outside Google Play. Check the SHA-256 checksum on GitHub Releases before installing.",
       faq5Q: "Does Romaddit collect any data?",
       faq5A: "No. Preferences stay in local SharedPreferences (romaddit_prefs) and telemetry blocking drops requests inside the Reddit process without contacting any maintainer server.",
       disclaimerTitle: "Disclaimer",
       disc1: "Independent, self-signed project, not affiliated with Reddit, Inc. or Google. Android's unknown developer warning is expected during installation.",
-      disc2: "romaddit-full-{version}.apk is provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.",
+      disc2: "romaddit-full-{version}.apk and romaddit-clone-{version}.apk are provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.",
       footerProject: "Project links",
       footerGithub: "GitHub",
       footerReleases: "Releases",
@@ -149,8 +155,8 @@
       iconAlt: "Иконка приложения Romaddit",
       heroTitle: "Верни контроль над Reddit.",
       heroLede: "Открытый нативный Android-мод для Reddit без root и LSPatch. Убирает рекламу в ленте и комментариях, режет телеметрию, скрывает рекомендации, включает звук в Redgifs, сохраняет медиа без водяных знаков, чистит ссылки и держит 120+ Гц.",
-      downloadFull: "Скачать APK",
-      howToInstall: "Как поставить",
+      downloadFull: "Скачать Full APK",
+      downloadClone: "Скачать Clone APK",
       heroNote: "Самоподписанный открытый APK, не связанный с Reddit или Google. Изменение приложения несет риск для аккаунта, лучше заходить с запасного.",
       viewSource: "Код на GitHub",
       showcaseTabsAria: "Экраны предпросмотра",
@@ -203,11 +209,11 @@
       fWatermarkT: "Remove Watermarks",
       fWatermarkD: "Включает чистое сохранение в галерею без баннера Reddit и пропускает копирование с водяным знаком.",
       fRedgifsT: "Redgifs Audio",
-      fRedgifsD: "Резолвит HD/SD MP4 потоки через Redgifs v2 API прямо в data source плеера, чтобы видео Redgifs играли со штатным стереозвуком.",
+      fRedgifsD: "Резолвит HD/SD MP4 потоки через Redgifs v2 API и для воспроизведения в плеере, и для скачивания видео со штатным стереозвуком.",
       fRefreshT: "120+ Hz Refresh Rate",
       fRefreshD: "Запрашивает максимальный Display.Mode, включает ускорение при касании на Android 14+ и блокирует сброс герцовки Media3 Surface.setFrameRate до 60 Гц при автовоспроизведении видео.",
       fSettingsT: "Меню настроек внутри приложения",
-      fSettingsD: "Добавляет плавающую кнопку Romaddit в настройках пользователя Reddit и триггер через ADB (dev.romaddit.mod.OPEN_SETTINGS).",
+      fSettingsD: "Добавляет нативный пункт Romaddit в самом верху настроек Reddit (раздел General) и триггер через ADB (dev.romaddit.mod.OPEN_SETTINGS).",
       fCountersT: "Счетчики за сессию",
       fCountersD: "Показывает прямо в диалоге, сколько скрыто рекламы, рекомендаций, мусора, телеметрии, водяных знаков и очищено ссылок.",
       fEmailAuthT: "Email-Only Login",
@@ -217,39 +223,45 @@
       fNativeT: "Нативный патч DEX-байткода",
       fNativeD: "Сжатый R8 рантайм встраивается в отдельный DEX-файл без Xposed/LSPatch и использует только java.* на горячих путях, не завися от урезанного kotlin-stdlib хоста.",
       fAnchorsT: "Динамическое обновление базы APK",
-      fAnchorsD: "23 структурных якоря и автопоиск символов записывают 15 HostSymbols при патчинге без захардкоженных обфусцированных имен.",
+      fAnchorsD: "26 структурных якорей и автопоиск символов записывают 15 HostSymbols при патчинге без захардкоженных обфусцированных имен.",
       fAlignT: "ART-профили и выравнивание 16 КиБ",
       fAlignD: "Переносит P010 baseline.prof и M002 baseline.profm с профилем payload, выравнивает ZIP по 16 КиБ и подписывает постоянным локальным ключом.",
-      buildsTitle: "Скачать Romaddit",
-      buildsSub: "Один готовый APK для arm64-v8a Android без adb, root и LSPatch.",
-      buildFullTag: "Готово к установке",
-      buildFullDesc: "Единый автономный APK для arm64-v8a Android со всеми 10 функциями внутри. Использует пакет com.reddit.frontpage, поэтому ссылки Reddit открываются штатно.",
+      buildsTitle: "Выбери сборку",
+      buildsSub: "Обе сборки включают все 10 функций для arm64-v8a Android и ставятся напрямую без adb, root и LSPatch.",
+      buildFullTag: "Вместо Reddit",
+      buildFullDesc: "Использует пакет com.reddit.frontpage, поэтому ссылки Reddit и меню Поделиться работают штатно.",
       bf1: "Один раз удали обычный Reddit перед первой установкой",
       bf2: "Ставь прямо с телефона без adb, root и LSPatch",
       bf3: "Новые версии ставятся поверх без потери логина",
+      buildCloneTag: "Рядом с Reddit",
+      buildCloneDesc: "Пакет com.romaddit.clone со своей иконкой и названием Romaddit Clone, не конфликтует с официальным Reddit.",
+      bc1: "Не нужно удалять обычный Reddit",
+      bc2: "Отдельная иконка, память и сессия входа",
+      bc3: "Удобно тестировать на запасном аккаунте",
       installTitle: "Установка",
       step1Title: "Скачай APK",
-      step1Text: "Сохрани один файл прямо на телефон из последнего релиза на GitHub.",
+      step1Text: "Выбери Full вместо Reddit или Clone, чтобы держать оба приложения рядом.",
       step1FullLink: "romaddit-full-{version}.apk",
+      step1CloneLink: "romaddit-clone-{version}.apk",
       step2Title: "Установи прямо с телефона",
-      step2Text: "Перед первой установкой один раз удали обычный Reddit, потом нажми на скачанный APK. Обновления ставятся поверх и сохраняют вход.",
+      step2Text: "Для Full один раз удали обычный Reddit перед первой установкой. Для Clone просто нажми на APK. Обновления ставятся поверх и сохраняют вход.",
       step3Title: "Зайди и настрой под себя",
-      step3Text: "Зайди через Log in via browser, затем открой You, Settings и нажми оранжевую кнопку Romaddit, чтобы переключать любые из 10 функций.",
+      step3Text: "Зайди через Log in via browser, затем открой You, Settings и нажми нативный пункт Romaddit в верху раздела General, чтобы переключать любые из 10 функций.",
       faqTitle: "Частые вопросы",
-      faqSub: "Короткие ответы про совместимость, обновления и ограничения.",
+      faqSub: "Короткие ответы про совместимость, сборки и ограничения.",
       faq1Q: "Нужны ли root, adb или LSPatch?",
-      faq1A: "Нет. Romaddit ставится как обычное приложение из одного APK на 64-битные телефоны arm64-v8a.",
+      faq1A: "Нет. И Full, и Clone ставятся как обычные приложения из одного APK на 64-битные телефоны arm64-v8a.",
       faq2Q: "Какая версия Reddit внутри?",
-      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a), проверен на Android 15. Отключи автообновление в Google Play, чтобы стор не перезаписал Romaddit.",
-      faq3Q: "Как работают обновления?",
-      faq3A: "Скачай свежий APK с этой страницы и установи поверх текущего. Все релизы подписаны одним ключом, поэтому вход и настройки не слетают.",
+      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a), проверен на Android 15. Отключи автообновление в Google Play, чтобы стор не перезаписал Full.",
+      faq3Q: "Full или Clone: какую выбрать?",
+      faq3A: "Выбирай Clone, если хочешь оставить официальный Reddit или проверить на запасном аккаунте. Выбирай Full, если нужен один основной клиент.",
       faq4Q: "Почему Android предупреждает о неизвестном разработчике?",
-      faq4A: "Romaddit самоподписан вне Google Play. Проверяй контрольную сумму SHA-256 на странице релизов GitHub перед установкой.",
+      faq4A: "Сборки Romaddit самоподписаны вне Google Play. Проверяй контрольную сумму SHA-256 на странице релизов GitHub перед установкой.",
       faq5Q: "Собирает ли Romaddit какие-нибудь данные?",
       faq5A: "Нет. Настройки лежат локально в SharedPreferences (romaddit_prefs), а блокировка телеметрии отбрасывает запросы внутри процесса Reddit без внешних серверов.",
       disclaimerTitle: "Дисклеймер",
       disc1: "Независимый самоподписанный проект, не связанный с Reddit, Inc. или Google. Предупреждение Android о неизвестном разработчике нормально при установке.",
-      disc2: "romaddit-full-{version}.apk распространяется «как есть» без гарантий. Изменение Reddit может нарушать Условия использования и привести к блокировке аккаунта, поэтому лучше заходить с запасного.",
+      disc2: "romaddit-full-{version}.apk и romaddit-clone-{version}.apk распространяются «как есть» без гарантий. Изменение Reddit может нарушать Условия использования и привести к блокировке аккаунта, поэтому лучше заходить с запасного.",
       footerProject: "Ссылки проекта",
       footerGithub: "GitHub",
       footerReleases: "Релизы",
@@ -312,18 +324,31 @@
     document.documentElement.setAttribute("data-version", clean);
 
     var fullFile = "romaddit-full-" + clean + ".apk";
-    var shaFile = fullFile + ".sha256";
+    var fullShaFile = fullFile + ".sha256";
+    var cloneFile = "romaddit-clone-" + clean + ".apk";
+    var cloneShaFile = cloneFile + ".sha256";
     var fullUrl = RELEASE_BASE_URL + "/v" + clean + "/" + fullFile;
-    var shaUrl = RELEASE_BASE_URL + "/v" + clean + "/" + shaFile;
+    var fullShaUrl = RELEASE_BASE_URL + "/v" + clean + "/" + fullShaFile;
+    var cloneUrl = RELEASE_BASE_URL + "/v" + clean + "/" + cloneFile;
+    var cloneShaUrl = RELEASE_BASE_URL + "/v" + clean + "/" + cloneShaFile;
 
     Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="full"]'), function (link) {
       link.setAttribute("href", fullUrl);
     });
     Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="full-sha256"]'), function (link) {
-      link.setAttribute("href", shaUrl);
+      link.setAttribute("href", fullShaUrl);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="clone"]'), function (link) {
+      link.setAttribute("href", cloneUrl);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="clone-sha256"]'), function (link) {
+      link.setAttribute("href", cloneShaUrl);
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-release-filename="full"]'), function (node) {
       node.textContent = fullFile;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-release-filename="clone"]'), function (node) {
+      node.textContent = cloneFile;
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-version-label]"), function (node) {
       node.textContent = "v" + clean;
@@ -436,7 +461,8 @@
       }
       if (Array.isArray(data.assets) && data.assets.length > 0) {
         var hasFull = data.assets.some(function (a) { return a && a.name === "romaddit-full-" + ver + ".apk"; });
-        if (!hasFull) {
+        var hasClone = data.assets.some(function (a) { return a && a.name === "romaddit-clone-" + ver + ".apk"; });
+        if (!hasFull || !hasClone) {
           return;
         }
       }

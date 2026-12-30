@@ -15,6 +15,8 @@ VERSION = re.search(
 ).group(1)
 FULL_URL = f"https://github.com/aa-blinov/romaddit/releases/download/v{VERSION}/romaddit-full-{VERSION}.apk"
 SHA256_URL = f"{FULL_URL}.sha256"
+CLONE_URL = f"https://github.com/aa-blinov/romaddit/releases/download/v{VERSION}/romaddit-clone-{VERSION}.apk"
+CLONE_SHA256_URL = f"{CLONE_URL}.sha256"
 
 
 def html_text_keys():
@@ -80,6 +82,9 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn('data-release-asset="full"', HTML)
         self.assertIn('data-release-asset="full-sha256"', HTML)
         self.assertIn('data-release-filename="full"', HTML)
+        self.assertIn('data-release-asset="clone"', HTML)
+        self.assertIn('data-release-asset="clone-sha256"', HTML)
+        self.assertIn('data-release-filename="clone"', HTML)
         self.assertIn("data-version-label", HTML)
         self.assertIn("api.github.com/repos/aa-blinov/romaddit/releases/latest", JS)
         self.assertIn("{version}", JS)
@@ -88,7 +93,10 @@ class LandingPageTests(unittest.TestCase):
     def test_download_links_point_to_release_assets(self):
         self.assertIn(FULL_URL, HTML)
         self.assertIn(SHA256_URL, HTML)
+        self.assertIn(CLONE_URL, HTML)
+        self.assertIn(CLONE_SHA256_URL, HTML)
         self.assertGreaterEqual(HTML.count(FULL_URL), 3)
+        self.assertGreaterEqual(HTML.count(CLONE_URL), 3)
         self.assertRegex(
             HTML,
             r'id="heroDownload"\s+href="%s"' % re.escape(FULL_URL),
@@ -103,6 +111,7 @@ class LandingPageTests(unittest.TestCase):
             "self-signed",
             "unknown developer",
             f"romaddit-full-{VERSION}.apk",
+            f"romaddit-clone-{VERSION}.apk",
             "terms of service",
             "permanent ban",
             "warranty",

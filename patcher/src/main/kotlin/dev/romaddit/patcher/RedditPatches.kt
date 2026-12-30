@@ -1,21 +1,30 @@
 package dev.romaddit.patcher
 
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21s
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction32x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 24 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 30 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -54,7 +63,13 @@ class RedditPatches(
         "cronet_data_source_open",
         "default_http_data_source_open",
         "reddit_video_data_source_open",
-        "video_surface_set_frame_rate"
+        "video_surface_set_frame_rate",
+        "settings_item_section",
+        "settings_item_order",
+        "settings_item_visibility",
+        "settings_item_content",
+        "settings_item_click_invoke",
+        "download_file_params_init"
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -92,6 +107,9 @@ class RedditPatches(
             "default_http_data_source" -> patchVideoDataSourceOpen(cls, target, "default_http_data_source_open")
             "reddit_video_data_source" -> patchVideoDataSourceOpen(cls, target, "reddit_video_data_source_open")
             "video_surface_frame_rate" -> patchVideoSurfaceFrameRate(cls, target)
+            "settings_test_crash_item" -> patchSettingsItem(cls, target)
+            "settings_test_crash_click" -> patchSettingsItemClick(cls, target)
+            "download_file_params" -> patchDownloadFileParams(cls, target)
             else -> cls
         }
     }
@@ -627,6 +645,211 @@ class RedditPatches(
             cls,
             replaceDirect = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
             addDirect = listOf(renamed)
+        )
+    }
+
+    private fun patchSettingsItem(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val sectionMethod = findVirtual(cls, resolved.method("settings_item_section"))
+        val orderMethod = findVirtual(cls, resolved.method("settings_item_order"))
+        val visibilityMethod = findVirtual(cls, resolved.method("settings_item_visibility"))
+        val contentMethod = findVirtual(cls, resolved.method("settings_item_content"))
+
+        val generalRef = DexPatchPrimitives.fieldRef(
+            "Lcom/reddit/settings/usersettings/UserSettingsSection;",
+            "General",
+            "Lcom/reddit/settings/usersettings/UserSettingsSection;"
+        )
+        val sectionMb = MethodImplementationBuilder(1)
+        sectionMb.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 0, generalRef))
+        sectionMb.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        val newSection = ImmutableMethod(
+            sectionMethod.definingClass,
+            sectionMethod.name,
+            sectionMethod.parameters,
+            sectionMethod.returnType,
+            sectionMethod.accessFlags,
+            sectionMethod.annotations,
+            sectionMethod.hiddenApiRestrictions,
+            sectionMb.methodImplementation
+        )
+
+        val orderMb = MethodImplementationBuilder(1)
+        orderMb.addInstruction(BuilderInstruction21s(Opcode.CONST_16, 0, -100))
+        orderMb.addInstruction(BuilderInstruction11x(Opcode.RETURN, 0))
+        val newOrder = ImmutableMethod(
+            orderMethod.definingClass,
+            orderMethod.name,
+            orderMethod.parameters,
+            orderMethod.returnType,
+            orderMethod.accessFlags,
+            orderMethod.annotations,
+            orderMethod.hiddenApiRestrictions,
+            orderMb.methodImplementation
+        )
+
+        val visibleRef = DexPatchPrimitives.fieldRef(
+            symbols.visibleVisibilityOwner,
+            symbols.visibleVisibilityFieldName,
+            symbols.visibleVisibilityFieldType
+        )
+        val visMb = MethodImplementationBuilder(1)
+        visMb.addInstruction(BuilderInstruction21c(Opcode.SGET_OBJECT, 0, visibleRef))
+        visMb.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        val newVisibility = ImmutableMethod(
+            visibilityMethod.definingClass,
+            visibilityMethod.name,
+            visibilityMethod.parameters,
+            visibilityMethod.returnType,
+            visibilityMethod.accessFlags,
+            visibilityMethod.annotations,
+            visibilityMethod.hiddenApiRestrictions,
+            visMb.methodImplementation
+        )
+
+        val titleHookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "getNativeSettingsTitle",
+            emptyList(),
+            "Ljava/lang/String;"
+        )
+        val origContentImpl = contentMethod.implementation
+            ?: throw IllegalStateException("settings_item_content has no implementation")
+        val mutable = MutableMethodImplementation(origContentImpl)
+        val insns = mutable.instructions
+        var replaced = false
+        for (i in insns.indices) {
+            val insn = insns[i]
+            if (insn.opcode == Opcode.INVOKE_STATIC && insn is ReferenceInstruction) {
+                val mRef = insn.reference as? MethodReference ?: continue
+                if (mRef.returnType == "Ljava/lang/String;" && i + 1 < insns.size &&
+                    insns[i + 1].opcode == Opcode.MOVE_RESULT_OBJECT
+                ) {
+                    val reg = (insns[i + 1] as OneRegisterInstruction).registerA
+                    mutable.addInstruction(
+                        i + 2,
+                        BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, titleHookRef)
+                    )
+                    mutable.addInstruction(i + 3, BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, reg))
+                    replaced = true
+                    break
+                }
+            }
+        }
+        check(replaced) { "Could not locate title string load in ${cls.type}->${contentMethod.name}" }
+
+        val iconFieldRef = DexPatchPrimitives.fieldRef(
+            symbols.settingsIconOwner,
+            symbols.settingsIconFieldName,
+            symbols.settingsIconFieldType
+        )
+        var iconInjected = false
+        val updatedInsns = mutable.instructions
+        for (i in updatedInsns.indices) {
+            val insn = updatedInsns[i]
+            if (insn.opcode == Opcode.INVOKE_STATIC_RANGE && insn is ReferenceInstruction &&
+                insn is RegisterRangeInstruction
+            ) {
+                val mRef = insn.reference as? MethodReference ?: continue
+                val params = mRef.parameterTypes.map(CharSequence::toString)
+                if (mRef.returnType == "V" &&
+                    params.size == 12 &&
+                    params[0] == "Ljava/lang/String;" &&
+                    params[1] == "Lkotlin/jvm/functions/Function0;" &&
+                    params[5] == "Lkotlin/jvm/functions/Function2;" &&
+                    params[10] == "I" &&
+                    params[11] == "I"
+                ) {
+                    val baseReg = insn.startRegister
+                    mutable.addInstruction(
+                        i,
+                        BuilderInstruction21c(Opcode.SGET_OBJECT, baseReg + 5, iconFieldRef)
+                    )
+                    mutable.addInstruction(
+                        i + 1,
+                        BuilderInstruction31i(Opcode.CONST, baseReg + 10, 196608)
+                    )
+                    mutable.addInstruction(
+                        i + 2,
+                        BuilderInstruction21s(Opcode.CONST_16, baseReg + 11, 476)
+                    )
+                    iconInjected = true
+                    break
+                }
+            }
+        }
+        check(iconInjected) { "Could not locate settings row composable call in ${cls.type}->${contentMethod.name}" }
+
+        val newContent = ImmutableMethod(
+            contentMethod.definingClass,
+            contentMethod.name,
+            contentMethod.parameters,
+            contentMethod.returnType,
+            contentMethod.accessFlags,
+            contentMethod.annotations,
+            contentMethod.hiddenApiRestrictions,
+            mutable
+        )
+
+        appliedSites.add("settings_item_section")
+        appliedSites.add("settings_item_order")
+        appliedSites.add("settings_item_visibility")
+        appliedSites.add("settings_item_content")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceVirtual = mapOf(
+                DexPatchPrimitives.methodKey(sectionMethod) to newSection,
+                DexPatchPrimitives.methodKey(orderMethod) to newOrder,
+                DexPatchPrimitives.methodKey(visibilityMethod) to newVisibility,
+                DexPatchPrimitives.methodKey(contentMethod) to newContent
+            )
+        )
+    }
+
+    private fun patchSettingsItemClick(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val target = findVirtual(cls, resolved.method("settings_item_click_invoke"))
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "openSettingsFromCurrentActivity",
+            emptyList(),
+            "V"
+        )
+        val mb = MethodImplementationBuilder(1)
+        mb.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, hookRef))
+        mb.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        val replacement = ImmutableMethod(
+            target.definingClass,
+            target.name,
+            target.parameters,
+            target.returnType,
+            target.accessFlags,
+            target.annotations,
+            target.hiddenApiRestrictions,
+            mb.methodImplementation
+        )
+        appliedSites.add("settings_item_click_invoke")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceVirtual = mapOf(DexPatchPrimitives.methodKey(target) to replacement)
+        )
+    }
+
+    private fun patchDownloadFileParams(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val ctor = findDirect(cls, resolved.method("download_file_params_init"))
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "resolveDownloadUrl",
+            listOf("Ljava/lang/String;"),
+            "Ljava/lang/String;"
+        )
+        val patched = DexPatchPrimitives.injectAfterSuperInit(ctor) { mutable, insertIndex, p0 ->
+            val p2 = p0 + 2
+            mutable.addInstruction(insertIndex, BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p2, 1, hookRef))
+            mutable.addInstruction(insertIndex + 1, BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p2))
+        }
+        appliedSites.add("download_file_params_init")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceDirect = mapOf(DexPatchPrimitives.methodKey(ctor) to patched)
         )
     }
 

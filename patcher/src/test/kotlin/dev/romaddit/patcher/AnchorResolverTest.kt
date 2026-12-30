@@ -107,7 +107,13 @@ class AnchorResolverTest {
             videoMp4DetailsField = "m",
             videoMediaSynthesisField = "x",
             commentAdErrorType = "Lerr9;",
-            commentAdWrapperType = "Lwrap9;"
+            commentAdWrapperType = "Lwrap9;",
+            visibleVisibilityOwner = "Lpnp0;",
+            visibleVisibilityFieldName = "a",
+            visibleVisibilityFieldType = "Lpnp0;",
+            settingsIconOwner = "Llrs0;",
+            settingsIconFieldName = "Z",
+            settingsIconFieldType = "Landroidx/compose/runtime/internal/a;"
         )
         val stamped = HostSymbolResolver.stampHostSymbols(orig, symbols)
         val clinit = stamped.directMethods.first { it.name == "<clinit>" }

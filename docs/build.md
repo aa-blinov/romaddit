@@ -13,23 +13,26 @@ Obtain an official `arm64-v8a` Reddit `.apk` or `.apkm` bundle legally and place
 
 Do not bypass CAPTCHAs or anti-bot challenges when fetching APKs.
 
-## Building a patched APK
+## Building patched APKs
 
 ```bash
-./scripts/build-patched.sh
+./scripts/build-patched.sh          # Full APK (com.reddit.frontpage, default)
+./scripts/build-patched.sh --clone  # Side-by-side Clone APK (com.romaddit.clone)
+./scripts/build-patched.sh --all    # Build both Full and Clone APKs
 ```
 
 The script performs these steps:
 
 1. Auto-detects the input `.apk` or merges `.apkm`/`.xapk`/`.apks` via `tools/APKEditor.jar`.
-2. Extracts `versionName` and `versionCode` via `aapt2`.
-3. Reuses the persistent release keystore at `work/keystore/romaddit-release.p12` (creating one on first run).
-4. Builds the R8-shrunk payload via `:app:assembleNativePayload`.
-5. Resolves all 23 structural anchors and 15 dynamic host symbols via `:patcher:run --args="--resolve-anchors ..."`.
-6. Patches host DEX files (24 hook sites), spills any 64K-overflow classes into `classesN.dex`, stamps `HostSymbols`, and updates `baseline.prof` / `baseline.profm`.
-7. Runs `zipalign -f -P 16 4`, signs with `apksigner` (APK Signature Scheme v2 + v3), verifies alignment and signature, and checks output DEX integrity with `--verify-output`.
+2. For `--clone` / `--all`, runs `scripts/prepare-clone-host.py` to produce `work/reddit-<version>-clone-host.apk` (`APKEditor.jar d -t xml -dex -f` keeping raw DEX untouched, rewriting package `com.romaddit.clone`, authorities, permissions, `taskAffinity`, `strings.xml`, and custom launcher icons, then rebuilding via `APKEditor.jar b`).
+3. Extracts `versionName` and `versionCode` via `aapt2`.
+4. Reuses the persistent release keystore at `work/keystore/romaddit-release.p12` (creating one on first run).
+5. Builds the R8-shrunk payload via `:app:assembleNativePayload`.
+6. Resolves all 26 structural anchors, 15 dynamic host symbols, `VISIBLE_VISIBILITY`, and `SETTINGS_ICON` via `:patcher:run --args="--resolve-anchors ..."`.
+7. Patches host DEX files (30 hook sites; adds `--clone-account-type com.romaddit.clone.account` for Clone), spills any 64K-overflow classes into `classesN.dex`, stamps `HostSymbols`, and updates `baseline.prof` / `baseline.profm`.
+8. Runs `zipalign -f -P 16 4`, signs with `apksigner` (APK Signature Scheme v2 + v3), verifies alignment and signature, and checks output DEX integrity with `--verify-output`.
 
-Output lands at `out/romaddit-<version>-signed.apk` (single standalone APK; no `.dm`, `adb`, or root required on device).
+Outputs land at `out/romaddit-<version>-signed.apk` (Full) and `out/romaddit-clone-<version>-signed.apk` (Clone) as single standalone APKs (no `.dm`, `adb`, or root required on device).
 
 ## Upgrading to a new Reddit base APK
 

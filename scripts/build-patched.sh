@@ -23,7 +23,21 @@ if [[ ! -x "$ZIPALIGN" || ! -x "$APKSIGNER" ]]; then
   exit 1
 fi
 
-INPUT_PATH="${1:-}"
+MODE="full"
+INPUT_PATH=""
+for arg in "$@"; do
+  case "$arg" in
+    --full) MODE="full" ;;
+    --clone) MODE="clone" ;;
+    --all) MODE="all" ;;
+    *)
+      if [[ -z "$INPUT_PATH" ]]; then
+        INPUT_PATH="$arg"
+      fi
+      ;;
+  esac
+done
+
 if [[ -z "$INPUT_PATH" ]]; then
   LATEST_MERGED="$(ls -t work/reddit-*-merged.apk 2>/dev/null | head -n 1 || true)"
   if [[ -n "$LATEST_MERGED" ]]; then
@@ -37,7 +51,7 @@ if [[ -z "$INPUT_PATH" ]]; then
 fi
 
 if [[ -z "$INPUT_PATH" || ! -f "$INPUT_PATH" ]]; then
-  echo "No host APK or split bundle found. Pass path as first argument or place under work/." >&2
+  echo "No host APK or split bundle found. Pass path as argument or place under work/." >&2
   exit 1
 fi
 
@@ -82,10 +96,6 @@ KEYSTORE_DIR="work/keystore"
 KEYSTORE_PATH="$KEYSTORE_DIR/romaddit-release.p12"
 PASS_PATH="$KEYSTORE_DIR/romaddit-release.pass"
 KEY_ALIAS="romaddit"
-
-UNSIGNED_APK="out/romaddit-${VERSION_TAG}-unsigned.apk"
-ALIGNED_APK="out/romaddit-${VERSION_TAG}-aligned.apk"
-SIGNED_APK="out/romaddit-${VERSION_TAG}-signed.apk"
 MODULE_APK="app/build/outputs/apk/nativePayload/app-nativePayload.apk"
 
 mkdir -p "$KEYSTORE_DIR" out
@@ -110,7 +120,7 @@ else
     echo "Existing keystore found at $KEYSTORE_PATH but password file $PASS_PATH is missing." >&2
     exit 1
   fi
-  echo "Reusing existing release keystore at $KEYSTORE_PATH (safe for in-place adb install -r upgrades)."
+  echo "Reusing existing release keystore at $KEYSTORE_PATH (safe for in-place updates)."
 fi
 
 STORE_PASS="$(cat "$PASS_PATH")"
@@ -118,43 +128,72 @@ STORE_PASS="$(cat "$PASS_PATH")"
 echo "Building :app native payload..."
 ./gradlew :app:assembleNativePayload --console=plain
 
-echo "Resolving structural anchors and host symbols against $HOST_APK..."
-./gradlew :patcher:run --args="--resolve-anchors $HOST_APK" --console=plain
+build_variant() {
+  local variant="$1"
+  local source_apk="$2"
+  local patch_extra_args="$3"
+  local prefix="romaddit-${VERSION_TAG}"
+  if [[ "$variant" == "clone" ]]; then
+    prefix="romaddit-clone-${VERSION_TAG}"
+  fi
+  local unsigned_apk="out/${prefix}-unsigned.apk"
+  local aligned_apk="out/${prefix}-aligned.apk"
+  local signed_apk="out/${prefix}-signed.apk"
 
-echo "Patching host APK..."
-rm -f "$UNSIGNED_APK" "$ALIGNED_APK" "$SIGNED_APK" out/*.dm "${SIGNED_APK}.sha256" "${SIGNED_APK}.idsig"
-./gradlew :patcher:run --args="$HOST_APK $MODULE_APK $UNSIGNED_APK" --console=plain
+  echo "=== Building variant: $variant ==="
+  echo "Resolving structural anchors and host symbols against $source_apk..."
+  ./gradlew :patcher:run --args="--resolve-anchors $source_apk" --console=plain
 
-echo "Aligning APK to 16 KiB page boundaries..."
-"$ZIPALIGN" -f -P 16 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+  echo "Patching host APK ($variant)..."
+  rm -f "$unsigned_apk" "$aligned_apk" "$signed_apk" out/*.dm "${signed_apk}.sha256" "${signed_apk}.idsig"
+  if [[ -n "$patch_extra_args" ]]; then
+    ./gradlew :patcher:run --args="$patch_extra_args $source_apk $MODULE_APK $unsigned_apk" --console=plain
+  else
+    ./gradlew :patcher:run --args="$source_apk $MODULE_APK $unsigned_apk" --console=plain
+  fi
 
-echo "Signing APK (v2 + v3)..."
-"$APKSIGNER" sign \
-  --ks "$KEYSTORE_PATH" \
-  --ks-type PKCS12 \
-  --ks-key-alias "$KEY_ALIAS" \
-  --ks-pass "pass:$STORE_PASS" \
-  --key-pass "pass:$STORE_PASS" \
-  --v2-signing-enabled true \
-  --v3-signing-enabled true \
-  --out "$SIGNED_APK" \
-  "$ALIGNED_APK"
+  echo "Aligning APK to 16 KiB page boundaries..."
+  "$ZIPALIGN" -f -P 16 4 "$unsigned_apk" "$aligned_apk"
 
-rm -f "$UNSIGNED_APK" "$ALIGNED_APK"
+  echo "Signing APK (v2 + v3)..."
+  "$APKSIGNER" sign \
+    --ks "$KEYSTORE_PATH" \
+    --ks-type PKCS12 \
+    --ks-key-alias "$KEY_ALIAS" \
+    --ks-pass "pass:$STORE_PASS" \
+    --key-pass "pass:$STORE_PASS" \
+    --v2-signing-enabled true \
+    --v3-signing-enabled true \
+    --out "$signed_apk" \
+    "$aligned_apk"
 
-echo "Verifying alignment..."
-"$ZIPALIGN" -c -P 16 4 "$SIGNED_APK"
+  rm -f "$unsigned_apk" "$aligned_apk" "${signed_apk}.idsig"
 
-echo "Verifying signature..."
-"$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+  echo "Verifying alignment..."
+  "$ZIPALIGN" -c -P 16 4 "$signed_apk"
 
-echo "Verifying output DEX integrity and stamped HostSymbols..."
-./gradlew :patcher:run --args="--verify-output $SIGNED_APK" --console=plain
+  echo "Verifying signature..."
+  "$APKSIGNER" verify --verbose --print-certs "$signed_apk"
 
-shasum -a 256 "$SIGNED_APK" > "${SIGNED_APK}.sha256"
-echo "Built signed standalone APK: $SIGNED_APK"
-cat "${SIGNED_APK}.sha256"
-echo "Install directly on device (no adb or root required):"
-echo "  Tap $SIGNED_APK on the phone (uninstall stock Reddit once on first install)."
-echo "  Optional developer update without losing session data:"
-echo "    adb install -r $SIGNED_APK"
+  echo "Verifying output DEX integrity and stamped HostSymbols..."
+  ./gradlew :patcher:run --args="--verify-output $signed_apk" --console=plain
+
+  shasum -a 256 "$signed_apk" > "${signed_apk}.sha256"
+  echo "Built signed standalone APK ($variant): $signed_apk"
+  cat "${signed_apk}.sha256"
+}
+
+if [[ "$MODE" == "full" || "$MODE" == "all" ]]; then
+  build_variant "full" "$HOST_APK" ""
+fi
+
+if [[ "$MODE" == "clone" || "$MODE" == "all" ]]; then
+  CLONE_HOST="work/reddit-${VERSION_TAG}-clone-host.apk"
+  echo "Preparing side-by-side Clone host APK ($CLONE_HOST)..."
+  uv run python scripts/prepare-clone-host.py "$HOST_APK" "$CLONE_HOST" \
+    --package com.romaddit.clone \
+    --label "Romaddit Clone" \
+    --account-type com.romaddit.clone.account \
+    --icon site/assets/app-icon.png
+  build_variant "clone" "$CLONE_HOST" "--clone-account-type com.romaddit.clone.account"
+fi

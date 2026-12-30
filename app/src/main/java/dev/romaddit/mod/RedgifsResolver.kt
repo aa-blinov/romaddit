@@ -182,8 +182,8 @@ object RedgifsResolver {
             val url = URL(urlStr)
             conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
-            conn.connectTimeout = 3000
-            conn.readTimeout = 4000
+            conn.connectTimeout = 1800
+            conn.readTimeout = 2500
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("User-Agent", BROWSER_UA)
             conn.setRequestProperty("Accept", "application/json")
