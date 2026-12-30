@@ -1,0 +1,49 @@
+name: ci
+
+# Site and repository tests plus the Android runtime payload and patcher tests.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: Site and repository tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests
+        run: python3 -m unittest discover -s tests -v
+
+  android:
+    name: Build runtime payload and test patcher
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Test and build runtime payload and patcher
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleNativePayload :patcher:test --no-daemon
+      - name: Upload native payload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: romaddit-native-payload
+          path: app/build/outputs/apk/nativePayload/app-nativePayload-unsigned.apk

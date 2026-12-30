@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T00:00:00Z",
+  "title": "Design System: romaddit",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "value": "#ff4500", "role": "brand identity and accents" },
+      "primary-action": { "value": "#c93700", "role": "accessible button background" },
+      "primary-deep": { "value": "#a82e00", "role": "hover state" },
+      "primary-link": { "value": "#b83200", "role": "inline links on light surfaces" },
+      "primary-soft": { "value": "#fff1eb", "role": "soft accent fills" },
+      "ink": { "value": "#0b0d10", "role": "primary text" },
+      "ink-soft": { "value": "#4a5562", "role": "secondary text" },
+      "canvas": { "value": "#ffffff", "role": "page ground" },
+      "surface": { "value": "#f6f7f9", "role": "alternating sections" },
+      "green": { "value": "#0a6b4b", "role": "active status text" }
+    },
+    "typographyMeta": {
+      "family": "Onest",
+      "source": "site/assets/fonts/Onest-Variable.ttf",
+      "license": "SIL OFL 1.1",
+      "displayWeight": 700,
+      "bodyWeight": 400
+    },
+    "shadows": [
+      { "name": "phone", "value": "0 18px 40px rgba(15,20,25,0.14)" }
+    ],
+    "motion": [
+      { "name": "hover", "duration": "150ms", "easing": "ease", "notes": "buttons, links, tabs, FAQ plus; disabled under prefers-reduced-motion" }
+    ],
+    "breakpoints": [
+      { "name": "tablet", "width": "960px" },
+      { "name": "mobile", "width": "760px" },
+      { "name": "small", "width": "480px" }
+    ]
+  },
+  "components": [
+    { "name": "Button", "variants": ["primary", "secondary", "dark"], "radius": "999px", "minHeight": "44px", "largeMinHeight": "50px" },
+    { "name": "LangSwitch", "variants": ["en", "ru"], "radius": "999px" },
+    { "name": "HighlightCard", "radius": "16px", "padding": "28px" },
+    { "name": "PhoneFrame", "maxWidth": "286px", "radius": "34px" },
+    { "name": "DisclaimerCard", "radius": "16px", "border": "1px solid #e5c687" }
+  ],
+  "narrative": {
+    "northStar": "A clean Reddit feed on white paper with one sharp orange accent",
+    "overview": "A flat editorial product landing system: white and cool-gray surfaces, accessible Reddit orange-red CTAs, self-hosted Onest type, a single warm editorial stage framing real emulator UI, and factual bilingual copy with a prominent self-signed package disclaimer.",
+    "keyCharacteristics": [
+      "Reddit orange-red accent reserved for actions, links, and brand mark",
+      "White and cool-gray surfaces with near-black ink and hairline borders",
+      "2x2 highlight grid paired with an editorial spec list",
+      "Real emulator settings screenshot centered between feed and clean-share mocks",
+      "Bilingual EN/RU copy with localized metadata and informal Russian tone"
+    ],
+    "rules": [
+      "Orange carries brand identity and primary actions; body and surface colors stay neutral",
+      "Flat Surface Rule: hairline borders and minimal elevation, no glass blur or gradient text",
+      "Zero external CDNs, zero emojis, zero em dashes or dot separators"
+    ],
+    "dos": [
+      "Use Onest variable font self-hosted in site/assets/fonts",
+      "Keep EN and RU keys in sync in site/site.js",
+      "Show the self-signed, non-affiliation, and account-risk disclaimer prominently"
+    ],
+    "donts": [
+      "Do not imply Reddit or Google affiliation",
+      "Do not commit APKs or signing keys",
+      "Do not use emoji as icons"
+    ]
+  }
+}

@@ -1,0 +1,333 @@
+package dev.romaddit.patcher
+
+data class MethodAnchor(
+    val siteId: String,
+    val knownName: String,
+    val knownParams: List<String>,
+    val knownReturnType: String,
+    val isStatic: Boolean? = null,
+    val requiredParamCount: Int = knownParams.size,
+    val requiredParamTypes: List<String> = knownParams,
+    val requiredReturnType: String? = knownReturnType,
+    val requiredStrings: Set<String> = emptySet(),
+    val matchKnownNameWhenUnobfuscated: Boolean = false
+)
+
+data class ClassAnchor(
+    val id: String,
+    val knownDescriptor: String,
+    val isObfuscated: Boolean,
+    val requiredSuperclass: String? = null,
+    val requiredInterfaces: Set<String> = emptySet(),
+    val requiredPackagePrefix: String? = null,
+    val requiredFieldCountRange: IntRange? = null,
+    val requiredMethodCountRange: IntRange? = null,
+    val requiredFieldTypeCounts: Map<String, Int> = emptyMap(),
+    val requiredStrings: Set<String> = emptySet(),
+    val requiredExternalRefs: Set<String> = emptySet(),
+    val requiredWideConsts: Set<Long> = emptySet(),
+    val requiredMethods: List<MethodAnchor> = emptyList()
+)
+
+/**
+ * Structural anchors verified on Reddit 2026.49.0 (versionCode 2649050) and designed
+ * to resolve cleanly across future R8-obfuscated Reddit releases using wildcard ("*")
+ * slots for obfuscated parameter types.
+ */
+object PatchAnchors {
+    const val FRONTPAGE_APPLICATION = "Lcom/reddit/frontpage/FrontpageApplication;"
+    const val BASE_SCREEN = "Lcom/reddit/screen/BaseScreen;"
+    const val FEED_PAGE_MODEL = "Lxmj;"
+    const val COMMENT_AD_PLACEHOLDER = "Lcom/reddit/ads/impl/commentspage/placeholder/a;"
+    const val COMMENT_AD_REPOSITORY = "Lcom/reddit/ads/impl/postdetail/e;"
+    const val OKHTTP_CLIENT = "Lokhttp3/OkHttpClient;"
+    const val MEDIA_WATERMARK_GATE = "Lv7s0;"
+    const val SHARE_FEATURE_FLAGS = "Lh1i0;"
+    const val IMAGE_SHARING_HANDLER = "Lcom/reddit/sharing/actions/handler/action/b;"
+    const val SHARE_URL_PARAMS = "La9l;"
+    const val SHARE_LINK_FACTORY = "Lcom/reddit/sharing/custom/url/a;"
+    const val SSO_BUTTON_GROUP = "Lgwg0;"
+    const val AUTH_SSO_BUTTON = "Ltvg0;"
+
+    val ALL_TARGETS: List<ClassAnchor> = listOf(
+        ClassAnchor(
+            id = "frontpage_application",
+            knownDescriptor = FRONTPAGE_APPLICATION,
+            isObfuscated = false,
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "frontpage_app_on_create",
+                    knownName = "onCreate",
+                    knownParams = emptyList(),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "base_screen",
+            knownDescriptor = BASE_SCREEN,
+            isObfuscated = false,
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "base_screen_on_attach",
+                    knownName = "U3",
+                    knownParams = listOf("Landroid/view/View;"),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    requiredStrings = setOf("onAttach")
+                ),
+                MethodAnchor(
+                    siteId = "base_screen_on_detach",
+                    knownName = "g4",
+                    knownParams = listOf("Landroid/view/View;"),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    requiredStrings = setOf("onDetach")
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "feed_page_model",
+            knownDescriptor = FEED_PAGE_MODEL,
+            isObfuscated = true,
+            requiredFieldTypeCounts = mapOf(
+                "Lcom/reddit/feeds/caching/data/DataSourceType;" to 1,
+                "Lcom/reddit/feeds/data/paging/ChunkLoadingPhase;" to 1,
+                "Ljava/util/List;" to 2
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "feed_page_model_init",
+                    knownName = "<init>",
+                    knownParams = listOf(
+                        "Ljava/util/List;",
+                        "Lcom/reddit/feeds/caching/data/DataSourceType;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/Integer;",
+                        "Ljava/lang/Integer;",
+                        "Ljava/time/Instant;",
+                        "Ljava/lang/Long;",
+                        "Ljava/time/Instant;",
+                        "*",
+                        "Lcom/reddit/feeds/data/paging/ChunkLoadingPhase;",
+                        "Ljava/util/List;"
+                    ),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "comment_ad_placeholder",
+            knownDescriptor = COMMENT_AD_PLACEHOLDER,
+            isObfuscated = true,
+            requiredPackagePrefix = "Lcom/reddit/ads/impl/commentspage/placeholder/",
+            requiredExternalRefs = setOf(
+                "Lcom/reddit/type/PostAdEligibilityStatus;.ELIGIBLE",
+                "Lcom/reddit/type/UserAdEligibilityStatus;.ELIGIBLE"
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "comment_ad_placeholder_eligible",
+                    knownName = "g",
+                    knownParams = listOf("Ljava/lang/String;"),
+                    knownReturnType = "Z",
+                    isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "comment_ad_repository",
+            knownDescriptor = COMMENT_AD_REPOSITORY,
+            isObfuscated = true,
+            requiredPackagePrefix = "Lcom/reddit/ads/impl/postdetail/",
+            requiredStrings = setOf("No ad result available"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "comment_ad_repository_retrieve",
+                    knownName = "g",
+                    knownParams = listOf(
+                        "Ljava/lang/String;",
+                        "Lcom/reddit/listing/model/sort/CommentSortType;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Z",
+                        "Ljava/lang/Integer;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/Integer;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Lcom/reddit/type/PDPReferrerType;",
+                        "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"
+                    ),
+                    knownReturnType = "Ljava/lang/Object;",
+                    isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "okhttp_client",
+            knownDescriptor = OKHTTP_CLIENT,
+            isObfuscated = false,
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "okhttp_client_init_builder",
+                    knownName = "<init>",
+                    knownParams = listOf("Lokhttp3/OkHttpClient\$Builder;"),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "media_watermark_gate",
+            knownDescriptor = MEDIA_WATERMARK_GATE,
+            isObfuscated = true,
+            requiredWideConsts = setOf(java.lang.Double.doubleToRawLongBits(0.46182265877723694)),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "media_watermark_gate_should_add",
+                    knownName = "B",
+                    knownParams = listOf("*"),
+                    knownReturnType = "Z",
+                    isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "share_feature_flags",
+            knownDescriptor = SHARE_FEATURE_FLAGS,
+            isObfuscated = true,
+            requiredStrings = setOf(
+                "android_share_gallery_download_ks",
+                "android_share_gallery_copy_watermark_ks"
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "share_feature_flags_gallery_download",
+                    knownName = "c",
+                    knownParams = emptyList(),
+                    knownReturnType = "Z",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "image_sharing_handler",
+            knownDescriptor = IMAGE_SHARING_HANDLER,
+            isObfuscated = true,
+            requiredPackagePrefix = "Lcom/reddit/sharing/actions/handler/action/",
+            requiredExternalRefs = setOf(
+                "Lcom/reddit/sharing/analytics/ShareSheetAnalytics\$DownloadImageType;.Watermark"
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "image_sharing_try_copy_attribution",
+                    knownName = "k",
+                    knownParams = listOf("Ljava/lang/String;", "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"),
+                    knownReturnType = "Ljava/lang/Object;",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "share_url_params",
+            knownDescriptor = SHARE_URL_PARAMS,
+            isObfuscated = true,
+            requiredStrings = setOf("utm_source", "android_app", "androidcss", "utm_content"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "share_url_params_build",
+                    knownName = "a",
+                    knownParams = listOf(
+                        "*",
+                        "Lcom/reddit/sharing/SharingNavigator\$ShareTrigger;",
+                        "Ljava/lang/String;",
+                        "Z"
+                    ),
+                    knownReturnType = "Ljava/lang/String;",
+                    isStatic = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "share_link_factory",
+            knownDescriptor = SHARE_LINK_FACTORY,
+            isObfuscated = true,
+            requiredPackagePrefix = "Lcom/reddit/sharing/custom/url/",
+            requiredStrings = setOf("share_id", "empty_response", "gql_error"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "share_link_factory_get_short_url",
+                    knownName = "c",
+                    knownParams = listOf(
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"
+                    ),
+                    knownReturnType = "Ljava/lang/Object;",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "sso_button_group",
+            knownDescriptor = SSO_BUTTON_GROUP,
+            isObfuscated = true,
+            requiredStrings = setOf("sso_button_group", "divider"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "sso_button_group_render",
+                    knownName = "k",
+                    knownParams = listOf(
+                        "I",
+                        "I",
+                        "*",
+                        "*",
+                        "Lkotlin/jvm/functions/Function0;",
+                        "Lkotlin/jvm/functions/Function0;",
+                        "Z"
+                    ),
+                    knownReturnType = "V",
+                    isStatic = true,
+                    requiredStrings = setOf("sso_button_group", "divider")
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "auth_sso_button",
+            knownDescriptor = AUTH_SSO_BUTTON,
+            isObfuscated = true,
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "auth_sso_button_render",
+                    knownName = "b",
+                    knownParams = listOf(
+                        "I",
+                        "*",
+                        "Ljava/lang/String;",
+                        "Lkotlin/jvm/functions/Function0;",
+                        "*",
+                        "Z",
+                        "Ljava/lang/String;",
+                        "Z",
+                        "*",
+                        "I",
+                        "I"
+                    ),
+                    knownReturnType = "V",
+                    isStatic = true
+                )
+            )
+        )
+    )
+}

@@ -1,0 +1,34 @@
+name: house style
+
+# The house standard, pulled from aa-blinov/golden-repo at a pinned version.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: house-style-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  housecheck:
+    name: House style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: aa-blinov/golden-repo/.github/actions/house-style@v1.0.11
+        with:
+          report: house-style.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: house-style-report
+          path: house-style.json

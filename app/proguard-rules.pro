@@ -1,0 +1,6 @@
+-dontobfuscate
+-keep class dev.romaddit.mod.RomadditRuntime { public static *; }
+-keep class dev.romaddit.mod.RomadditPrefs { public static *; }
+-keep class dev.romaddit.mod.HostSymbols { public static *; }
+-keep class dev.romaddit.mod.SettingsDialog { *; }
+-keep class dev.romaddit.mod.TelemetryInterceptor { *; }

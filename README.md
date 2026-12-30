@@ -1,22 +1,83 @@
 # Romaddit
 
-An Android mod for the official Reddit app (`com.reddit.frontpage`, `arm64-v8a`) built on the same native bytecode-patching architecture as `romagram` (no root, no LSPatch required).
+Open-source native DEX bytecode mod for the official Reddit Android app (`com.reddit.frontpage`, `arm64-v8a`) with no root, Xposed, or LSPatch required.
 
-## Disclaimer
+Romaddit compiles a compact R8-shrunk runtime payload (`:app`, `20` classes / `77 KiB` in `classes12.dex`) and injects it directly into a locally supplied Reddit APK via a `dexlib2` bytecode rewriter (`:patcher`).
 
-Romaddit is an independent community project and is not affiliated with, endorsed by, or sponsored by Reddit Inc. Patched APKs are self-signed and provided as-is under the MIT License without warranty. Modifying third-party apps may violate Reddit's Terms of Service and carries account-risk warnings. Do not commit proprietary APKs or signing keys to this repository.
+## Features
+
+All seven features default to enabled and can be toggled inside Reddit (tap the floating `Romaddit` pill in User Settings, or send `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`):
+
+| Feature | Behavior |
+| --- | --- |
+| Remove Ads | Filters promoted feed elements, suppresses comment ad placeholders, and blocks in-thread comment ad loads |
+| Disable Telemetry | Drops EventKit, ad pixels, Firebase logging, Crashlytics, AppsFlyer, and Branch requests on OkHttp with synthetic `200 OK` `{}` responses while preserving a strict core API/media allowlist |
+| Hide Recommended | Hides suggested posts carrying recommendation context cells while keeping subscribed subreddit posts |
+| Hide Feed Clutter | Removes surveys, contribution copilot cards, community guidance, and contributor inspiration prompts |
+| Remove Watermarks | Forces clean gallery downloads without attribution banners and skips watermarked clipboard copies |
+| Clean Share Links | Strips `share_id`, `rdt`, `ref*`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` tracking params while preserving functional query params and fragments; bypasses `/s/` shortlinks |
+| Email-Only Login | Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds, leaving Email/Username and Magic Link login |
+
+## Verified on Android 15 emulator
+
+Tested on `romagram_api35` (API 35, `arm64-v8a`, software SwiftShader) with Reddit `2026.49.0` (`versionCode 2649050`):
+
+- Install (`adb install -r`): `319 ms` from stock Reddit, `10.6 s` for incremental update of the current build
+- Cold start: `TotalTime=1114 ms`, `WaitTime=1128 ms`
+- Hot start: `TotalTime=100 ms`, `WaitTime=106 ms`
+- Memory (`dumpsys meminfo`): `180 MiB` total PSS (`21.4 MiB` Dalvik heap, `23.0 MiB` native heap)
+- Rendering (`dumpsys gfxinfo`, 30 frames under SwiftShader): `p50=32ms`, `p90=46ms`, `p95=48ms`, `0` missed vsyncs
+- Stability: `Romaddit v0.1.0 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, or `LinkageError`
+- Live telemetry interception: `SettingsDialog` displayed `telemetry=2` on launch
+- Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: only `Use Email or Username`, `Email Me a Login Link`, and `Forgot password?` remain
+- Build integrity: `13/13` structural anchors `EXACT_UNIQUE`, `14/14` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
+
+Note: emulator verification reached `IntroductionActivity` and the Email/Username login screen (unauthenticated). Password sign-in invokes Google Play Integrity (`BIND_EXPRESS_INTEGRITY_SERVICE` not found on `google_apis` emulator images, and self-signed APKs cannot obtain a matching app integrity verdict), so authenticated feed scrolling and comment-thread ad counters were not tested on a logged-in Reddit account. Authentication and Play API hosts are never matched by `TelemetryUrlFilter`, so this limitation comes from Reddit's server-side integrity gate rather than the mod.
 
 ## Quick start
 
-1. Supply your own legally obtained official Reddit APK or split bundle (`com.reddit.frontpage`, `arm64-v8a`, latest observed `v2026.52.0`) and place it under `work/` (ignored by git).
-   - From a browser: download from APKMirror (`https://www.apkmirror.com/apk/reddit-inc/reddit/`) or Uptodown (`https://reddit-official-app.en.uptodown.com/android/download`).
-   - Or pull from an Android device with `adb`:
-     ```bash
-     adb shell pm path com.reddit.frontpage
-     adb pull <remote-apk-path> work/
-     ```
-2. If you downloaded split APKs (`.apkm` / `.xapk` / `.apks`), unpack them into a directory (e.g. `work/splits/`) and merge with `APKEditor.jar`:
+1. Place an `arm64-v8a` Reddit `.apk` or `.apkm` bundle inside `work/` (never commit proprietary APKs or signing keys).
+2. Build, align (16 KiB), sign, and verify:
    ```bash
-   java -Xmx4g -jar tools/APKEditor.jar m -i work/splits -o work/reddit-merged.apk
+   ./scripts/build-patched.sh
    ```
-3. Inspect the merged host APK with `tools/jadx` and plan native DEX hooks using the `:app` + `:patcher` architecture.
+3. First install over stock Reddit requires removing stock Reddit once (signatures differ). Install the patched APK:
+   ```bash
+   adb install out/romaddit-2026.49.0-signed.apk
+   ```
+4. Upgrade later to a newer Reddit base APK by placing the new `.apk`/`.apkm` in `work/`, re-running `./scripts/build-patched.sh` (which reuses `work/keystore/romaddit-release.p12`), and upgrading in place without losing login or preferences:
+   ```bash
+   adb install -r out/romaddit-<new-version>-signed.apk
+   ```
+
+See [docs/build.md](docs/build.md) for prerequisites and anchor verification commands.
+
+## Documentation
+
+- [docs/README.md](docs/README.md) - Documentation index and reading order
+- [docs/architecture.md](docs/architecture.md) - Payload design, structural anchors, DEX overflow spilling, and ABI safety
+- [docs/build.md](docs/build.md) - Patching, base-APK upgrades, and verification checks
+- [docs/disclaimer.md](docs/disclaimer.md) - Self-signed package, non-affiliation, and account-risk notices
+- [PRODUCT.md](PRODUCT.md) - Product scope, constraints, and recorded emulator evidence
+- [DESIGN.md](DESIGN.md) - Landing page and UI design system
+- [CHANGELOG.md](CHANGELOG.md) - Release history
+- [CONTRIBUTING.md](CONTRIBUTING.md) - Contribution rules and checks
+- [SECURITY.md](SECURITY.md) - Vulnerability reporting policy
+- [AGENTS.md](AGENTS.md) - Agent context and known engineering traps
+
+## Checks
+
+```bash
+# Runtime payload and bytecode patcher tests + R8 payload build
+./gradlew :app:testDebugUnitTest :app:assembleNativePayload :patcher:test
+
+# Verify output APK integrity and payload-to-host ABI references
+./gradlew :patcher:run --args="--verify-output out/romaddit-2026.49.0-signed.apk"
+
+# Site, translation, asset, and repository tests
+uv run python -m unittest discover -s tests -v
+```
+
+## Disclaimer
+
+Romaddit is an independent, self-signed community project and is not affiliated with, endorsed by, or sponsored by Reddit, Inc. or Google. Android will show an unknown developer warning during installation because patched APKs are signed with your local release key (`CN=Romaddit Release`). Modifying the Reddit app may violate Reddit's Terms of Service and carries risk of temporary restrictions or permanent account suspension; test with a secondary account first. Provided as-is under the [MIT License](LICENSE) without warranty.

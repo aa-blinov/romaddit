@@ -1,0 +1,59 @@
+name: release
+
+# Tag-triggered release. Builds the R8-shrunk runtime payload and patcher
+# distribution archive with SHA-256 checksums (never commits proprietary host APKs).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release runtime payload and patcher
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Build native payload and patcher distribution
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleNativePayload :patcher:test :patcher:distZip --no-daemon
+
+      - name: Stage release assets
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+          fi
+          mkdir -p dist
+          cp app/build/outputs/apk/nativePayload/app-nativePayload-unsigned.apk "dist/romaddit-payload-${VERSION}.apk"
+          cp patcher/build/distributions/patcher-*.zip "dist/romaddit-patcher-${VERSION}.zip"
+          cd dist
+          sha256sum "romaddit-payload-${VERSION}.apk" "romaddit-patcher-${VERSION}.zip" > "SHA256SUMS-${VERSION}.txt"
+          cat "SHA256SUMS-${VERSION}.txt"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body_path: CHANGELOG.md
+          files: |
+            dist/romaddit-payload-*.apk
+            dist/romaddit-patcher-*.zip
+            dist/SHA256SUMS-*.txt

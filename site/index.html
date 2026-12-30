@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en" data-version="0.1.0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Romaddit, an open-source Android mod for Reddit</title>
+  <meta name="description" content="Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, saves media without watermarks, and cleans share links.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:title" content="Romaddit, an open-source Android mod for Reddit">
+  <meta property="og:description" content="No ads, no telemetry, clean feed, watermark-free media downloads, clean share links, and smooth base-APK updates without root.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aa-blinov.github.io/romaddit/">
+  <meta property="og:image" content="https://aa-blinov.github.io/romaddit/assets/og-cover.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://aa-blinov.github.io/romaddit/">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <style>html,body{margin:0;background:#ffffff;color:#0b0d10}html.i18n-boot [data-i18n]{visibility:hidden}</style>
+  <script>(function(){var r=document.documentElement,l="en";try{var q=new URLSearchParams(location.search).get("lang");if(q==="ru"||q==="en"){l=q;}else{var s=window.localStorage?localStorage.getItem("romaddit_lang"):null;if(s==="ru"||s==="en"){l=s;}else{var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||"en"];for(var i=0;i<a.length;i++){if(String(a[i]).toLowerCase().indexOf("ru")===0){l="ru";break;}}}}}catch(e){}r.lang=l;r.classList.add("js");if(l==="ru"){r.classList.add("i18n-boot");window.setTimeout(function(){r.classList.remove("i18n-boot");},1500);}})();</script>
+  <link rel="preload" href="assets/fonts/Onest-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/app-settings.webp" as="image" type="image/webp" fetchpriority="high">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Romaddit",
+    "operatingSystem": "Android",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "0.1.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "codeRepository": "https://github.com/aa-blinov/romaddit",
+    "description": "Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, saves media without watermarks, and cleans share links."
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="nav-shell wrap" aria-label="Primary navigation" data-i18n-aria-label="navAria">
+      <a class="brand" href="#top" aria-label="Romaddit home" data-i18n-aria-label="brandAria">
+        <img src="assets/app-icon-96.webp" width="32" height="32" decoding="async" alt="">
+        <span>Romaddit</span>
+        <span class="brand-ver" data-version-label>v0.1.0</span>
+      </a>
+
+      <div class="nav-links" id="nav-links" data-nav-links>
+        <a href="#features" data-nav-link data-i18n="navFeatures">Features</a>
+        <a href="#all-features" data-nav-link data-i18n="navAll">Full list</a>
+        <a href="#downloads" data-nav-link data-i18n="navBuilds">Patch &amp; Release</a>
+        <a href="#install" data-nav-link data-i18n="navInstall">Install</a>
+        <a href="#faq" data-nav-link data-i18n="navFaq">FAQ</a>
+      </div>
+
+      <div class="nav-actions">
+        <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria-label="langAria">
+          <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang-btn="ru" aria-pressed="false">RU</button>
+        </div>
+        <a class="btn btn-dark btn-nav" data-release-asset="patcher" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-i18n="navDownload">Get Patcher</a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
+          <span class="nav-toggle-label" data-i18n="navMenu">Menu</span>
+          <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <div class="hero-copy">
+        <img class="hero-app-icon" src="assets/app-icon.png" width="76" height="76" fetchpriority="high" decoding="async" alt="Romaddit app icon" data-i18n-alt="iconAlt">
+        <h1 data-i18n="heroTitle">Take back control of Reddit.</h1>
+        <p class="hero-lede" data-i18n="heroLede">Open-source native Android mod for Reddit without root or LSPatch. Cuts feed and comment ads, drops telemetry, hides recommended clutter, saves media without watermarks, and cleans share links.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-release-asset="patcher" data-i18n="downloadPatcher">Download Patcher</a>
+          <a class="btn btn-secondary btn-large" href="#install" data-i18n="buildLocal">How to patch &amp; update</a>
+        </div>
+        <p class="hero-note">
+          <span data-i18n="heroNote">Self-signed open-source patcher and runtime, not affiliated with Reddit or Google. Modifying the app carries account risk, so use a secondary account.</span>
+          <a class="inline-link" href="https://github.com/aa-blinov/romaddit" data-i18n="viewSource">Source on GitHub</a>
+        </p>
+      </div>
+
+      <div class="showcase-tabs" role="tablist" aria-label="Preview screens" data-i18n-aria-label="showcaseTabsAria">
+        <button type="button" class="showcase-tab" role="tab" aria-selected="false" aria-controls="panel-feed" id="tab-feed" data-showcase-tab="feed" data-i18n="tabFeed">Clean Feed</button>
+        <button type="button" class="showcase-tab is-active" role="tab" aria-selected="true" aria-controls="panel-menu" id="tab-menu" data-showcase-tab="menu" data-i18n="tabMenu">Mod Menu</button>
+        <button type="button" class="showcase-tab" role="tab" aria-selected="false" aria-controls="panel-share" id="tab-share" data-showcase-tab="share" data-i18n="tabShare">Clean Share</button>
+      </div>
+
+      <div class="stage" data-showcase-stage="menu">
+        <figure class="phone-item phone-side" id="panel-feed" role="tabpanel" aria-labelledby="tab-feed">
+          <div class="phone-frame" aria-hidden="true">
+            <div class="mock-screen">
+              <div class="mock-topbar">
+                <span class="mock-word">romaddit</span>
+                <span class="mock-topbar-icons">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                </span>
+              </div>
+              <div class="mock-post">
+                <div class="mock-post-head">
+                  <i class="mock-sub-dot"></i>
+                  <span>r/androiddev</span>
+                </div>
+                <p class="mock-post-title" data-i18n="mockPostTitle">Native DEX bytecode patching with automatic 64K overflow spilling</p>
+                <div class="mock-photo">
+                  <svg viewBox="0 0 240 150" width="240" height="150" preserveAspectRatio="xMidYMid slice">
+                    <rect width="240" height="150" fill="#f3f5f8"/>
+                    <rect x="20" y="24" width="200" height="102" rx="12" fill="#ffffff" stroke="#e2e6ec"/>
+                    <rect x="36" y="42" width="110" height="10" rx="5" fill="#ff4500"/>
+                    <rect x="36" y="64" width="160" height="8" rx="4" fill="#d5dce5"/>
+                    <rect x="36" y="80" width="136" height="8" rx="4" fill="#e2e7ee"/>
+                    <rect x="36" y="96" width="96" height="8" rx="4" fill="#e2e7ee"/>
+                  </svg>
+                </div>
+                <div class="mock-actions">
+                  <span class="mock-action-pill">1.4k</span>
+                  <span class="mock-action-pill">84</span>
+                  <span class="mock-action-pill" data-i18n="mockShare">Share</span>
+                </div>
+              </div>
+              <div class="mock-post">
+                <div class="mock-post-head">
+                  <i class="mock-sub-dot mock-sub-dot-alt"></i>
+                  <span>r/privacy</span>
+                </div>
+                <p class="mock-post-title" data-i18n="mockPostTitle2">Promoted slots, surveys, and telemetry dropped locally</p>
+              </div>
+              <div class="mock-status-pill" data-i18n="mockFeedBadge">Clean Feed active</div>
+            </div>
+          </div>
+          <figcaption data-i18n="stageCapFeed">Clean Feed without ads or clutter</figcaption>
+        </figure>
+
+        <figure class="phone-item phone-center" id="panel-menu" role="tabpanel" aria-labelledby="tab-menu">
+          <div class="phone-frame phone-frame-lg">
+            <picture>
+              <source srcset="assets/app-settings.webp" type="image/webp">
+              <img class="phone-shot" src="assets/app-settings.png" width="720" height="1600" fetchpriority="high" decoding="async" alt="Romaddit settings dialog inside Reddit" data-i18n-alt="showcaseAlt">
+            </picture>
+          </div>
+          <figcaption data-i18n="stageCapMenu">Native Romaddit menu inside Reddit</figcaption>
+        </figure>
+
+        <figure class="phone-item phone-side" id="panel-share" role="tabpanel" aria-labelledby="tab-share">
+          <div class="phone-frame" aria-hidden="true">
+            <div class="mock-screen">
+              <div class="mock-topbar">
+                <span class="mock-word" data-i18n="mockShareHead">Share link</span>
+              </div>
+              <div class="mock-share-card">
+                <span class="mock-share-label" data-i18n="mockBefore">Before</span>
+                <p class="mock-url mock-url-bad">reddit.com/r/android/comments/abc123?share_id=x9z&amp;utm_source=android&amp;rdt=41022</p>
+                <div class="mock-chip-row">
+                  <span class="mock-chip">share_id</span>
+                  <span class="mock-chip">utm_*</span>
+                  <span class="mock-chip">rdt</span>
+                </div>
+              </div>
+              <div class="mock-share-card">
+                <span class="mock-share-label" data-i18n="mockAfter">After</span>
+                <p class="mock-url mock-url-good">reddit.com/r/android/comments/abc123</p>
+              </div>
+              <div class="mock-media-box">
+                <strong data-i18n="mockMediaTitle">Watermark-free save</strong>
+                <span data-i18n="mockMediaDesc">Saves and copies images without the bottom Reddit attribution bar.</span>
+              </div>
+              <div class="mock-status-pill" data-i18n="mockShareBadge">Shortlinks bypassed</div>
+            </div>
+          </div>
+          <figcaption data-i18n="stageCapShare">Clean links and watermark-free media</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section-band wrap" id="features" aria-labelledby="features-heading">
+      <div class="section-head">
+        <h2 id="features-heading" data-i18n="featuresTitle">What Romaddit changes</h2>
+        <p data-i18n="featuresSub">Every tweak runs directly inside the Reddit APK as shrunk DEX bytecode, with no companion app, no Xposed framework, and no root required.</p>
+      </div>
+
+      <div class="highlight-grid">
+        <article class="highlight-card">
+          <div class="highlight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6.5v5.3c0 5 3.4 8.6 8 9.9 4.6-1.3 8-4.9 8-9.9V6.5L12 3Z"/><path d="M9 12h6"/></svg>
+          </div>
+          <h3 data-i18n="hl1Title">Feed and comment ad removal</h3>
+          <p data-i18n="hl1Text">Removes promoted posts from feeds, suppresses comment ad placeholders, and drops in-thread ad slots before rendering.</p>
+        </article>
+
+        <article class="highlight-card">
+          <div class="highlight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l3-7 4 14 2-7h3"/></svg>
+          </div>
+          <h3 data-i18n="hl2Title">Telemetry and tracker blocking</h3>
+          <p data-i18n="hl2Text">Short-circuits EventKit, ad pixels, Firebase logging, Crashlytics, AppsFlyer, and Branch requests locally with a clean 200 OK JSON response so queues drain without retries.</p>
+        </article>
+
+        <article class="highlight-card">
+          <div class="highlight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M8 15h8"/></svg>
+          </div>
+          <h3 data-i18n="hl3Title">Clean feed and watermark-free media</h3>
+          <p data-i18n="hl3Text">Hides suggested recommendation banners, surveys, contribution copilot cards, and guidance prompts. Downloads and copies images without attribution watermarks.</p>
+        </article>
+
+        <article class="highlight-card">
+          <div class="highlight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.2 4.7"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 1 0 7.07 7.07l1.63-1.63"/></svg>
+          </div>
+          <h3 data-i18n="hl4Title">Clean sharing and smooth upgrades</h3>
+          <p data-i18n="hl4Text">Strips share tracking query parameters and bypasses /s/ shortlinks. Structural anchor resolution and a persistent release keystore keep Reddit base-APK updates seamless.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section-band wrap" id="all-features" aria-labelledby="all-features-heading">
+      <div class="section-head">
+        <h2 id="all-features-heading" data-i18n="allTitle">Complete list of capabilities</h2>
+        <p data-i18n="allSub">All toggles and runtime guarantees included in Romaddit 0.1.0, matched directly to RomadditPrefs.kt.</p>
+      </div>
+
+      <div class="spec-grid">
+        <div class="spec-group">
+          <h3 data-i18n="grpFeed">Feed and Ads</h3>
+          <ul class="spec-list">
+            <li><strong data-i18n="fAdsT">Remove Ads</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fAdsD">Filters promoted feed elements, suppresses comment ad placeholders, and blocks in-thread comment ad loads.</span></li>
+            <li><strong data-i18n="fRecT">Hide Recommended</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRecD">Drops feed entries carrying recommendation context cells while keeping subscribed subreddit posts intact.</span></li>
+            <li><strong data-i18n="fClutterT">Hide Feed Clutter</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fClutterD">Removes feed surveys, contribution copilot cards, community guidance, and contributor inspiration prompts.</span></li>
+          </ul>
+        </div>
+
+        <div class="spec-group">
+          <h3 data-i18n="grpPrivacy">Privacy and Sharing</h3>
+          <ul class="spec-list">
+            <li><strong data-i18n="fTelemetryT">Disable Telemetry</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fTelemetryD">Blocks Reddit EventKit, ad pixels, and third-party analytics endpoints on OkHttp via a zero-allocation singleton interceptor with a strict core API allowlist.</span></li>
+            <li><strong data-i18n="fShareT">Clean Share Links</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fShareD">Strips share_id, rdt, ref, ref_source, ref_campaign, ref_share, p, correlation_id, sh, st, and utm_* parameters while preserving context, t, sort, q, and fragments.</span></li>
+            <li><strong data-i18n="fShortT">Bypass /s/ Shortlinks</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fShortD">Returns canonical post URLs directly from the share link factory instead of wrapping them in opaque /s/ tracking redirects.</span></li>
+          </ul>
+        </div>
+
+        <div class="spec-group">
+          <h3 data-i18n="grpMedia">Media and In-App Controls</h3>
+          <ul class="spec-list">
+            <li><strong data-i18n="fWatermarkT">Remove Watermarks</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fWatermarkD">Forces clean gallery downloads without Reddit attribution banners and skips watermarked clipboard copies.</span></li>
+            <li><strong data-i18n="fSettingsT">In-App Settings Menu</strong><span data-i18n="fSettingsD">Adds a floating Romaddit pill button inside Reddit User Settings plus an ADB broadcast trigger (dev.romaddit.mod.OPEN_SETTINGS).</span></li>
+            <li><strong data-i18n="fCountersT">Live Session Counters</strong><span data-i18n="fCountersD">Tracks ads removed, recommendations hidden, clutter dropped, telemetry blocked, watermarks stripped, and links cleaned right inside the dialog.</span></li>
+            <li><strong data-i18n="fEmailAuthT">Email-Only Login</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fEmailAuthD">Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds while keeping Email/Username and Magic Link login.</span></li>
+          </ul>
+        </div>
+
+        <div class="spec-group">
+          <h3 data-i18n="grpArch">Architecture and Upgrades</h3>
+          <ul class="spec-list">
+            <li><strong data-i18n="fNativeT">Native DEX Bytecode Patch</strong><span data-i18n="fNativeD">R8-shrunk payload injected straight into a new DEX file with zero Xposed/LSPatch runtime overhead and pure java.* hot paths immune to host kotlin-stdlib stripping.</span></li>
+            <li><strong data-i18n="fAnchorsT">Dynamic Base-APK Upgrades</strong><span data-i18n="fAnchorsD">13 structural anchors and dynamic symbol resolution stamp HostSymbols at patch time with zero hardcoded obfuscated names.</span></li>
+            <li><strong data-i18n="fAlignT">ART Profiles and 16 KiB Alignment</strong><span data-i18n="fAlignD">Remaps P010 baseline.prof and M002 baseline.profm with a synthetic payload profile, aligns ZIP pages to 16 KiB, and signs with a persistent local keystore.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="surface-band" id="downloads" aria-labelledby="downloads-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="downloads-heading" data-i18n="buildsTitle">Release assets and local patching</h2>
+          <p data-i18n="buildsSub">Romaddit distributes its open-source patcher and R8-shrunk payload without bundling Reddit's proprietary APK.</p>
+        </div>
+
+        <div class="builds-grid">
+          <article class="build-card build-card-primary">
+            <p class="build-tag" data-i18n="buildPatcherTag">Recommended</p>
+            <h3>Patcher Archive</h3>
+            <p class="build-file" data-release-filename="patcher">romaddit-patcher-0.1.0.zip</p>
+            <p class="build-desc" data-i18n="buildPatcherDesc">Standalone dexlib2 bytecode rewriter with structural anchor verification and dynamic HostSymbol resolution.</p>
+            <ul class="build-points">
+              <li data-i18n="bp1">Patches your own arm64-v8a Reddit APK or .apkm bundle</li>
+              <li data-i18n="bp2">Handles 64K DEX method overflow automatically</li>
+              <li data-i18n="bp3">Verifies every anchor before writing output DEX files</li>
+            </ul>
+            <a class="btn btn-primary" data-release-asset="patcher" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-i18n="downloadPatcher">Download Patcher</a>
+          </article>
+
+          <article class="build-card">
+            <p class="build-tag" data-i18n="buildPayloadTag">Runtime payload</p>
+            <h3>Native Payload APK</h3>
+            <p class="build-file" data-release-filename="payload">romaddit-payload-0.1.0.apk</p>
+            <p class="build-desc" data-i18n="buildPayloadDesc">Shrunk Kotlin/JVM runtime injected directly into the host APK as an extra classesN.dex file.</p>
+            <ul class="build-points">
+              <li data-i18n="br1">Built with R8 and verified against SHA256SUMS</li>
+              <li data-i18n="br2">Zero external trackers, zero companion app required</li>
+              <li data-i18n="br3">Signed output uses your persistent local release key</li>
+            </ul>
+            <a class="btn btn-secondary" data-release-asset="payload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-payload-0.1.0.apk" data-i18n="downloadPayload">Download Payload</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band wrap" id="install" aria-labelledby="install-heading">
+      <div class="section-head">
+        <h2 id="install-heading" data-i18n="installTitle">Patch, install, and upgrade</h2>
+      </div>
+
+      <div class="install-grid">
+        <article class="install-step">
+          <span class="step-num" aria-hidden="true">01</span>
+          <h3 data-i18n="step1Title">Provide a base Reddit APK</h3>
+          <p data-i18n="step1Text">Place an arm64-v8a Reddit APK or .apkm bundle inside work/. Never commit proprietary APKs or signing keys.</p>
+          <div class="step-links">
+            <a class="inline-link" data-release-asset="patcher" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-i18n="step1PatcherLink">romaddit-patcher-0.1.0.zip</a>
+            <a class="inline-link" data-release-asset="payload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-payload-0.1.0.apk" data-i18n="step1PayloadLink">romaddit-payload-0.1.0.apk</a>
+          </div>
+        </article>
+
+        <article class="install-step">
+          <span class="step-num" aria-hidden="true">02</span>
+          <h3 data-i18n="step2Title">Run the build script</h3>
+          <p data-i18n="step2Text">The script merges splits, verifies anchors, builds the payload, rewrites DEX bytecode, aligns to 16 KiB, and signs with work/keystore/romaddit-release.p12.</p>
+          <pre class="step-cmd"><code>./scripts/build-patched.sh</code></pre>
+        </article>
+
+        <article class="install-step">
+          <span class="step-num" aria-hidden="true">03</span>
+          <h3 data-i18n="step3Title">Install or upgrade in place</h3>
+          <p data-i18n="step3Text">Remove stock Reddit once before the first install. Later base-APK updates reuse your local release keystore so adb install -r keeps your login intact.</p>
+          <pre class="step-cmd"><code>adb install -r out/romaddit-*-signed.apk</code></pre>
+        </article>
+      </div>
+    </section>
+
+    <section class="section-band wrap" id="faq" aria-labelledby="faq-heading">
+      <div class="faq-layout">
+        <div class="faq-intro">
+          <h2 id="faq-heading" data-i18n="faqTitle">FAQ</h2>
+          <p data-i18n="faqSub">Practical answers about compatibility, upgrades, and known limits.</p>
+        </div>
+        <div class="faq-list">
+          <details name="faq">
+            <summary><span data-i18n="faq1Q">Do I need root or LSPatch?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq1A">No. Romaddit patches DEX bytecode directly before installation and runs as a normal arm64-v8a Android app.</p></div>
+          </details>
+          <details name="faq">
+            <summary><span data-i18n="faq2Q">Which Reddit version is verified?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) is verified on Android 15. All 13 structural anchors resolve uniquely without hardcoded obfuscated names.</p></div>
+          </details>
+          <details name="faq">
+            <summary><span data-i18n="faq3Q">How do Reddit base-APK updates work?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq3A">Drop the newer Reddit .apk or .apkm into work/ and rerun ./scripts/build-patched.sh. The patcher re-resolves anchors and signs with the same local keystore so adb install -r preserves your data.</p></div>
+          </details>
+          <details name="faq">
+            <summary><span data-i18n="faq4Q">Why does Android show an unknown developer warning?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq4A">Your patched APK is self-signed outside Google Play. Keep your local keystore private and verify SHA-256 checksums for downloaded release archives.</p></div>
+          </details>
+          <details name="faq">
+            <summary><span data-i18n="faq5Q">Does Romaddit collect any data?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq5A">No. Preferences stay in local SharedPreferences (romaddit_prefs) and telemetry blocking drops requests inside the Reddit process without contacting any maintainer server.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band wrap" id="disclaimer" aria-labelledby="disclaimer-heading">
+      <div class="disclaimer-card">
+        <div class="disclaimer-head">
+          <h2 id="disclaimer-heading" data-i18n="disclaimerTitle">Disclaimer</h2>
+        </div>
+        <div class="disclaimer-copy">
+          <p data-i18n="disc1">Independent, self-signed project, not affiliated with Reddit, Inc. or Google. Android's unknown developer warning is expected during installation.</p>
+          <p data-i18n="disc2">romaddit-patcher-0.1.0.zip and romaddit-payload-0.1.0.apk produce patched builds provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-bar">
+      <a class="brand" href="#top">
+        <img src="assets/app-icon-96.webp" width="28" height="28" decoding="async" alt="">
+        <span>Romaddit</span>
+      </a>
+      <nav class="footer-links" aria-label="Project links" data-i18n-aria-label="footerProject">
+        <a href="https://github.com/aa-blinov/romaddit" data-i18n="footerGithub">GitHub</a>
+        <a href="https://github.com/aa-blinov/romaddit/releases" data-i18n="footerReleases">Releases</a>
+        <a href="https://github.com/aa-blinov/romaddit/blob/main/docs/disclaimer.md" data-i18n="navDisclaimer">Disclaimer</a>
+        <a href="https://github.com/aa-blinov/romaddit/blob/main/LICENSE" data-i18n="footerLicense">License</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

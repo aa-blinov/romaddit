@@ -1,0 +1,30 @@
+version: 2
+
+# Grouped dependency updates keep review pull requests small.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [dependencies, ci]
+    groups:
+      actions:
+        patterns: ['*', '!aa-blinov/golden-repo']
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [dependencies, android]
+    groups:
+      gradle:
+        patterns: ['*']
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [dependencies, python]
+    groups:
+      python:
+        patterns: ['*']

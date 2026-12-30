@@ -1,37 +1,75 @@
-# AGENTS.md — agent context for `romaddit`
+# AGENTS.md - agent context for `romaddit`
 
 Romaddit is a native DEX bytecode mod for the official Reddit Android app (`com.reddit.frontpage`, `arm64-v8a`), following the architecture established in sibling repository `../romagram`.
 
-## Architecture target
+## Architecture and file map
 
-- `:app` — lightweight Kotlin runtime payload shrunk with R8 and embedded directly into the host APK (no Xposed/LSPatch dependency required at runtime).
-- `:patcher` — `dexlib2` bytecode rewriter with structural anchor verification/resolution, 16 KiB zip alignment (`zipalign -f -P 16 4`), and signing with a dedicated release keystore stored locally in `work/keystore/`.
-- Keep all hot-path runtime hooks wrapped in `try/catch` with safe fallbacks, avoid strong `View`/`Activity` references, and keep any `PackageManager` component disabling safe for `JobScheduler` (`BIND_JOB_SERVICE` services must never be disabled in `PackageManager`).
+| Path | Role |
+| --- | --- |
+| `app/src/main/java/dev/romaddit/mod/` | R8-shrunk runtime payload (`RomadditRuntime`, `RomadditPrefs`, `HostSymbols`, `FeedFilterRules`, `TelemetryUrlFilter`, `TelemetryInterceptor`, `ShareUrlSanitizer`, `SettingsDialog`) |
+| `app/src/test/java/dev/romaddit/mod/` | JUnit tests for `ShareUrlSanitizer`, `TelemetryUrlFilter`, `FeedFilterRules`, and `RomadditPrefs` |
+| `patcher/src/main/kotlin/dev/romaddit/patcher/` | `dexlib2` bytecode rewriter (`Main`, `ApkPatcher`, `PatchAnchors`, `AnchorResolver`, `HostSymbolResolver`, `RedditPatches`, `DexPatchPrimitives`, `BaselineProfileFilter`) |
+| `patcher/src/test/kotlin/dev/romaddit/patcher/` | JUnit tests for `DexPatchPrimitives`, `AnchorResolver`, and `BaselineProfileFilter` |
+| `scripts/build-patched.sh` | End-to-end merge, payload build, anchor check, patch, 16 KiB align, sign, and `--verify-output` pipeline |
+| `scripts/serve-site.sh` | Local HTTP server for `site/` |
+| `site/` | Zero-CDN bilingual EN/RU static landing page with self-hosted Onest font and real emulator screenshot |
+| `docs/` | `architecture.md`, `build.md`, `disclaimer.md`, and `screenshots/` |
+| `tests/` | Python stdlib tests (`test_repo.py`, `test_site.py`) |
 
 ## Host APK baseline
 
-- Merged host APK: `work/reddit-2026.49.0-merged.apk` (`80 MiB`, merged from the `arm64-v8a` APKMirror `.apkm` bundle via `tools/APKEditor.jar`).
+- Merged host APK: `work/reddit-2026.49.0-merged.apk` (`80 MiB`, merged from the `arm64-v8a` `.apkm` bundle via `tools/APKEditor.jar`).
 - Package: `com.reddit.frontpage`, `versionName`: `2026.49.0`, `versionCode`: `2649050`.
 - SDK: `minSdkVersion`: `29` (Android 10), `targetSdkVersion`: `36` (Android 16), `compileSdkVersion`: `36`.
-- Application class: `com.reddit.frontpage.FrontpageApplication`, label resource: `@0x7f13044d` (`Reddit`).
-- DEX layout: 11 standard multidex files (`classes.dex` .. `classes11.dex`, `91.49 MiB` uncompressed, all `DEFLATED`). No custom `secondary-program-dex-jars` metadata or canary manifest.
-- Native libs (`lib/arm64-v8a/`, 4 total, `STORED`): `libcronet.155.0.8059.16.so` (`7170.9 KiB`), `libreddit-ndk.so` (`23.4 KiB`), `libdatastore_shared_counter.so` (`10.1 KiB`), `libandroidx.graphics.path.so` (`9.9 KiB`).
-- ART profiles: `assets/dexopt/baseline.prof` (`100197` bytes) and `assets/dexopt/baseline.profm` (`6867` bytes).
-- Key observed stack: OkHttp3, Retrofit2, Apollo GraphQL, Jetpack Compose, RecyclerView, Media3 ExoPlayer, Kotlin Coroutines, Firebase (Analytics, Crashlytics, Messaging), Play Integrity, GMS Ads, and Reddit's `com/reddit/ads`, `com/reddit/video`, and `com/reddit/analytics` packages.
+- Application class: `com.reddit.frontpage.FrontpageApplication`.
+- DEX layout: 11 standard multidex files (`classes.dex` .. `classes11.dex`), plus appended payload `classes12.dex` (`20` classes, `77 KiB`).
+- ART profiles: `assets/dexopt/baseline.prof` (P010) and `assets/dexopt/baseline.profm` (M002), remapped with synthetic `classes12.dex` profile.
+
+## Common commands
+
+```bash
+# Runtime payload and patcher unit tests + R8 payload build
+./gradlew :app:testDebugUnitTest :app:assembleNativePayload :patcher:test
+
+# Verify structural anchors against local merged Reddit APK
+./gradlew :patcher:run --args="--verify-anchors work/reddit-2026.49.0-merged.apk"
+
+# Build, align (16 KiB), sign, and verify patched APK
+./scripts/build-patched.sh
+
+# Verify output DEX collisions, HostSymbols, and payload-to-host ABI refs
+./gradlew :patcher:run --args="--verify-output out/romaddit-2026.49.0-signed.apk"
+
+# Repository, asset, and bilingual site tests
+uv run python -m unittest discover -s tests -v
+
+# Serve landing page locally
+./scripts/serve-site.sh 8000
+```
+
+## Known traps (read before editing)
+
+1. **Host R8-shrunk `kotlin-stdlib` trap**: Reddit strips/renames `kotlin.*` members in `classes4.dex` (for example `CollectionsKt.listOf`, `StringsKt.trim`, and `kotlin.Unit.INSTANCE` -> `Unit.a`). Keep `:app` runtime classes on pure `java.*` APIs and `ReentrantLock` (never `synchronized(this) { ... }` lambdas returning `Unit`), and keep `-Xno-param-assertions -Xno-call-assertions -Xno-receiver-assertions` enabled in `app/build.gradle.kts`. `--verify-output` enforces `Missing host ABI refs: 0/0`.
+2. **DEX 64K method limit**: `classes.dex` (`65535`) and `classes5.dex` (`65536`) are packed tight. `ApkPatcher.buildFittingDexPool` spills non-pinned classes into `classes12.dex`; keep `FrontpageApplication` pinned in `classes.dex`.
+3. **OkHttp 5.x ABI compatibility**: Host uses OkHttp 5.x. Compile against `compileOnly("com.squareup.okhttp3:okhttp:4.12.0")` using Kotlin properties (`request.url`, `httpUrl.host`, `httpUrl.encodedPath`), `toMediaTypeOrNull()`, and `toResponseBody()`.
+4. **Inverted watermark gate polarity**: In `ImageSharingHandler.h`, `h1i0.c() == true` selects the **unwatermarked** gallery download branch, while `v7s0.B(...) == false` disables watermark burning.
+5. **Persistent keystore**: Always reuse `work/keystore/romaddit-release.p12` so base-APK upgrades install in place via `adb install -r` without wiping user login/data.
+6. **JobScheduler safety**: Never disable `BIND_JOB_SERVICE` services in `PackageManager`.
 
 ## Local ignored directories
 
 | Path | Purpose |
 | --- | --- |
-| `work/` | User-supplied Reddit APK/splits, merged host APK, decompiled scratch files, and local release keystore |
+| `work/` | User-supplied Reddit APK/splits, merged host APK, emulator raw captures, and local release keystore |
 | `out/` | Built, aligned, and signed APK outputs |
-| `tools/` | Local toolchain (`APKEditor.jar` and `jadx` symlinked from `../romagram/tools/`) |
+| `tools/` | Local toolchain (`APKEditor.jar`, `jadx`) |
 
 ## Rules
 
-- Never commit APKs, `work/`, `out/`, `tools/`, or signing keys.
+- Never commit APKs, `.apkm` bundles, `work/`, `out/`, `tools/`, `local.properties`, or signing keys.
 - Use `uv run python` for all Python invocations (and `uv` instead of `pip`).
 - No emojis in any tracked file.
-- Keep repository documentation in English.
-- Never bypass CAPTCHAs, Cloudflare challenges, or anti-bot gates when fetching APKs or external assets; ask the user to provide the APK directly in `work/`.
+- Keep repository documentation in English; keep `site/` bilingual EN/RU with informal Russian ("ты") and zero em dashes or dot separators.
+- Wrap all hot-path runtime hooks in `try/catch` with safe fallbacks and avoid strong `View`/`Activity` references.
+- Never bypass CAPTCHAs, Cloudflare challenges, or anti-bot gates.
 - Always keep the self-signed / non-affiliated / account-risk disclaimer visible in public-facing copy.
