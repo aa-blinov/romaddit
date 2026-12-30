@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Romaddit, an open-source Android mod for Reddit</title>
-  <meta name="description" content="Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, saves media without watermarks, and cleans share links.">
+  <meta name="description" content="Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz.">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#ffffff">
   <meta property="og:title" content="Romaddit, an open-source Android mod for Reddit">
-  <meta property="og:description" content="No ads, no telemetry, clean feed, watermark-free media downloads, clean share links, and smooth base-APK updates without root.">
+  <meta property="og:description" content="No ads, no telemetry, clean feed, Redgifs audio, watermark-free downloads, clean share links, 120+ Hz smooth scroll, and single-APK updates without root.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://aa-blinov.github.io/romaddit/">
   <meta property="og:image" content="https://aa-blinov.github.io/romaddit/assets/og-cover.png">
@@ -32,7 +32,7 @@
     "softwareVersion": "0.1.0",
     "license": "https://opensource.org/licenses/MIT",
     "codeRepository": "https://github.com/aa-blinov/romaddit",
-    "description": "Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, saves media without watermarks, and cleans share links."
+    "description": "Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz."
   }
   </script>
 </head>
@@ -74,7 +74,7 @@
       <div class="hero-copy">
         <img class="hero-app-icon" src="assets/app-icon.png" width="76" height="76" fetchpriority="high" decoding="async" alt="Romaddit app icon" data-i18n-alt="iconAlt">
         <h1 data-i18n="heroTitle">Take back control of Reddit.</h1>
-        <p class="hero-lede" data-i18n="heroLede">Open-source native Android mod for Reddit without root or LSPatch. Cuts feed and comment ads, drops telemetry, hides recommended clutter, saves media without watermarks, and cleans share links.</p>
+        <p class="hero-lede" data-i18n="heroLede">Open-source native Android mod for Reddit without root or LSPatch. Cuts feed and comment ads, drops telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz.</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-release-asset="patcher" data-i18n="downloadPatcher">Download Patcher</a>
           <a class="btn btn-secondary btn-large" href="#install" data-i18n="buildLocal">How to patch &amp; update</a>
@@ -229,7 +229,7 @@
           <h3 data-i18n="grpFeed">Feed and Ads</h3>
           <ul class="spec-list">
             <li><strong data-i18n="fAdsT">Remove Ads</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fAdsD">Filters promoted feed elements, suppresses comment ad placeholders, and blocks in-thread comment ad loads.</span></li>
-            <li><strong data-i18n="fRecT">Hide Recommended</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRecD">Drops feed entries carrying recommendation context cells while keeping subscribed subreddit posts intact.</span></li>
+            <li><strong data-i18n="fRecT">Hide Recommended</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRecD">Drops feed entries carrying recommendation context cells or MetadataHeaderElement.isRecommended while keeping a non-empty page guard so For You never stalls.</span></li>
             <li><strong data-i18n="fClutterT">Hide Feed Clutter</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fClutterD">Removes feed surveys, contribution copilot cards, community guidance, and contributor inspiration prompts.</span></li>
           </ul>
         </div>
@@ -247,6 +247,8 @@
           <h3 data-i18n="grpMedia">Media and In-App Controls</h3>
           <ul class="spec-list">
             <li><strong data-i18n="fWatermarkT">Remove Watermarks</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fWatermarkD">Forces clean gallery downloads without Reddit attribution banners and skips watermarked clipboard copies.</span></li>
+            <li><strong data-i18n="fRedgifsT">Redgifs Audio</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRedgifsD">Resolves Redgifs HD/SD MP4 streams via the Redgifs v2 API inside ExoPlayer data sources so Redgifs videos play with native stereo sound.</span></li>
+            <li><strong data-i18n="fRefreshT">120+ Hz Refresh Rate</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fRefreshD">Requests the highest matching Display.Mode, enables touch frame-rate boost on Android 14+, and blocks Media3 Surface.setFrameRate from dropping to 60 Hz during video autoplay.</span></li>
             <li><strong data-i18n="fSettingsT">In-App Settings Menu</strong><span data-i18n="fSettingsD">Adds a floating Romaddit pill button inside Reddit User Settings plus an ADB broadcast trigger (dev.romaddit.mod.OPEN_SETTINGS).</span></li>
             <li><strong data-i18n="fCountersT">Live Session Counters</strong><span data-i18n="fCountersD">Tracks ads removed, recommendations hidden, clutter dropped, telemetry blocked, watermarks stripped, and links cleaned right inside the dialog.</span></li>
             <li><strong data-i18n="fEmailAuthT">Email-Only Login</strong><span class="spec-default" data-i18n="defOn">On by default</span><span data-i18n="fEmailAuthD">Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds while keeping Email/Username and Magic Link login.</span></li>
@@ -258,7 +260,7 @@
           <h3 data-i18n="grpArch">Architecture and Upgrades</h3>
           <ul class="spec-list">
             <li><strong data-i18n="fNativeT">Native DEX Bytecode Patch</strong><span data-i18n="fNativeD">R8-shrunk payload injected straight into a new DEX file with zero Xposed/LSPatch runtime overhead and pure java.* hot paths immune to host kotlin-stdlib stripping.</span></li>
-            <li><strong data-i18n="fAnchorsT">Dynamic Base-APK Upgrades</strong><span data-i18n="fAnchorsD">19 structural anchors and dynamic symbol resolution stamp HostSymbols at patch time with zero hardcoded obfuscated names.</span></li>
+            <li><strong data-i18n="fAnchorsT">Dynamic Base-APK Upgrades</strong><span data-i18n="fAnchorsD">23 structural anchors and dynamic symbol resolution stamp 15 HostSymbols at patch time with zero hardcoded obfuscated names.</span></li>
             <li><strong data-i18n="fAlignT">ART Profiles and 16 KiB Alignment</strong><span data-i18n="fAlignD">Remaps P010 baseline.prof and M002 baseline.profm with a synthetic payload profile, aligns ZIP pages to 16 KiB, and signs with a persistent local keystore.</span></li>
           </ul>
         </div>
@@ -328,7 +330,7 @@
         <article class="install-step">
           <span class="step-num" aria-hidden="true">03</span>
           <h3 data-i18n="step3Title">Install or upgrade in place</h3>
-          <p data-i18n="step3Text">Remove stock Reddit once before the first install. Later base-APK updates reuse your local release keystore so adb install -r keeps your login intact.</p>
+          <p data-i18n="step3Text">Remove stock Reddit once before the first install. Tap the single standalone APK on your phone with no adb or root required; later updates reuse your local keystore to keep your login intact.</p>
           <pre class="step-cmd"><code>adb install -r out/romaddit-*-signed.apk</code></pre>
         </article>
       </div>
@@ -347,7 +349,7 @@
           </details>
           <details name="faq">
             <summary><span data-i18n="faq2Q">Which Reddit version is verified?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) is verified on Android 15. All 19 structural anchors resolve uniquely without hardcoded obfuscated names.</p></div>
+            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) is verified on Android 15. All 23 structural anchors resolve uniquely without hardcoded obfuscated names.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq3Q">How do Reddit base-APK updates work?</span><span class="faq-plus" aria-hidden="true"></span></summary>

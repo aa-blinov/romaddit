@@ -25,11 +25,11 @@ The script performs these steps:
 2. Extracts `versionName` and `versionCode` via `aapt2`.
 3. Reuses the persistent release keystore at `work/keystore/romaddit-release.p12` (creating one on first run).
 4. Builds the R8-shrunk payload via `:app:assembleNativePayload`.
-5. Resolves all 11 structural anchors and dynamic host symbols via `:patcher:run --args="--resolve-anchors ..."`.
-6. Patches host DEX files, spills any 64K-overflow classes into `classesN.dex`, stamps `HostSymbols`, and updates `baseline.prof` / `baseline.profm`.
-7. Runs `zipalign -f -P 16 4`, signs with `apksigner` (APK Signature Scheme v3), verifies alignment and signature, and checks output DEX integrity with `--verify-output`.
+5. Resolves all 23 structural anchors and 15 dynamic host symbols via `:patcher:run --args="--resolve-anchors ..."`.
+6. Patches host DEX files (24 hook sites), spills any 64K-overflow classes into `classesN.dex`, stamps `HostSymbols`, and updates `baseline.prof` / `baseline.profm`.
+7. Runs `zipalign -f -P 16 4`, signs with `apksigner` (APK Signature Scheme v2 + v3), verifies alignment and signature, and checks output DEX integrity with `--verify-output`.
 
-Output lands at `out/romaddit-<version>-signed.apk`.
+Output lands at `out/romaddit-<version>-signed.apk` (single standalone APK; no `.dm`, `adb`, or root required on device).
 
 ## Upgrading to a new Reddit base APK
 
@@ -39,7 +39,7 @@ Output lands at `out/romaddit-<version>-signed.apk`.
    ./gradlew :patcher:run --args="--verify-anchors work/reddit-<new-version>-merged.apk"
    ```
 3. Run `./scripts/build-patched.sh`.
-4. Install over the existing patched build without losing login or preferences:
+4. Tap the new APK directly on your phone to install over the existing patched build without losing login or preferences (or use `adb install -r`):
    ```bash
    adb install -r out/romaddit-<new-version>-signed.apk
    ```

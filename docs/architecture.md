@@ -11,16 +11,18 @@ Romaddit is a two-module native DEX bytecode mod for `com.reddit.frontpage` (`ar
 
 ## `:app` runtime payload
 
-- `RomadditRuntime.kt`: `@JvmStatic` entry points invoked by patched host hooks. Registers `ActivityLifecycleCallbacks` (using a `WeakReference<Activity>` updated only when the active activity changes), registers the exported `dev.romaddit.mod.OPEN_SETTINGS` broadcast receiver, injects the floating `"Romaddit"` pill button on `UserSettingsScreen`, keeps bounded reflection caches (`512` entries max) for feed cell extraction, and tracks session counters.
-- `RomadditPrefs.kt`: 8 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
+- `RomadditRuntime.kt`: `@JvmStatic` entry points invoked by patched host hooks. Registers `ActivityLifecycleCallbacks` (using a `WeakReference<Activity>` updated only when the active activity changes), applies the max matching `Display.Mode` and `setFrameRateBoostOnTouchEnabled(true)` (API 34+), registers the exported `dev.romaddit.mod.OPEN_SETTINGS` broadcast receiver, injects the floating `"Romaddit"` pill button on `UserSettingsScreen`, keeps bounded reflection caches (`512` entries max) and `===` class-pointer fast paths for feed filtering/Redgifs arming, and tracks session counters.
+- `RomadditPrefs.kt`: 10 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
+- `DisplayModeSelector.kt`: Pure-JVM helper choosing the highest refresh rate `Display.Mode` matching the current physical resolution.
+- `RedgifsParser.kt`, `RedgifsResolver.kt`: Pure-Java Redgifs v2 API resolver with background prefetch, bounded URL cache, `hasArmedSlugs()` fast path, and fallback to the original URL if resolution fails.
 - `AuthButtonFilter.kt`: Pure-JVM classifier hiding non-email sign-in buttons (Google, Phone, Apple, Passkey) by drawable entry name with localized label fallback.
 - `BrowserLogin.kt`, `BrowserAuthParser.kt`, `ScriptAuthInterceptor.kt`: Opens `https://www.reddit.com/login/` in a WebView overlay (stripping `"; wv"` from the User-Agent), captures authenticated `reddit_session` + `token_v2` cookies (requiring JWT `sub` starting with `t2_` to ignore anonymous `loid` cookies) or bearer token, resolves `/api/v1/me` on a background thread, launches `ExternalAuthActivity`, and returns synthetic `LoginSuccess` / `AccessTokenSuccess` responses so `RedditSessionManager` persists a normal session without Play Integrity or per-user OAuth setup.
-- `HostSymbols.kt`: 5 `@JvmField var` strings stamped directly into `<clinit>` by `:patcher` at patch time (`AD_POST_CLASS`, `PROMOTED_CELL_CLASS`, `RECOMMENDATION_CELL_CLASS`, `SURVEY_CELL_CLASS`, `POST_CELLS_METHOD`).
-- `FeedFilterRules.kt`: Pure-JVM classifier removing promoted posts, recommendation context cells, surveys, contribution copilot cards, and community guidance prompts.
-- `TelemetryUrlFilter.kt`: Pure-JVM host/path matcher with an explicit core API/media allowlist (`gql.reddit.com`, `gql-fed.reddit.com`, `oauth.reddit.com`, `i.redd.it`, `v.redd.it`, `preview.redd.it`, `matrix.redditspace.com`, etc.) checked before any block rule.
+- `HostSymbols.kt`: 15 `@JvmField var` strings stamped directly into `<clinit>` by `:patcher` at patch time (`AD_POST_CLASS`, `PROMOTED_CELL_CLASS`, `RECOMMENDATION_CELL_CLASS`, `SURVEY_CELL_CLASS`, `POST_CELLS_METHOD`, `METADATA_CELL_CLASS`, `METADATA_IS_RECOMMENDED_FIELD`, `METADATA_DOMAIN_FIELD`, `METADATA_PATH_FIELD`, `VIDEO_ELEMENT_CLASS`, `VIDEO_URL_FIELD`, `VIDEO_IS_GIF_FIELD`, `VIDEO_TYPE_FIELD`, `VIDEO_MP4_DETAILS_FIELD`, `VIDEO_MEDIA_SYNTHESIS_FIELD`).
+- `FeedFilterRules.kt`: Pure-JVM classifier with a bounded `Class<*> -> Int` bitmask cache (`512` entries), single-pass `KeptItemListener` (returning `void` so no `kotlin.Unit` ref is emitted), `MetadataHeaderElement.isRecommended` checks, and a non-empty page guard so `For You` never stalls on `Loading...`.
+- `TelemetryUrlFilter.kt`: Pure-JVM host/path matcher with a bounded host-decision cache (`256` entries) and an explicit core API/media allowlist (`gql.reddit.com`, `gql-fed.reddit.com`, `oauth.reddit.com`, `i.redd.it`, `v.redd.it`, `preview.redd.it`, `matrix.redditspace.com`, etc.) checked before any block rule.
 - `TelemetryInterceptor.kt`: Stateless singleton OkHttp `Interceptor` (`INSTANCE`) that reads `request.url.host` and `request.url.encodedPath` directly (zero `toString()` or reparsing) and returns a synthetic `200 OK` `{}` JSON response so EventKit drains its queue without retrying.
 - `ShareUrlSanitizer.kt`: Pure-JVM sanitizer stripping `share_id`, `rdt`, `ref`, `ref_source`, `ref_campaign`, `ref_share`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` while keeping functional parameters (`context`, `t`, `sort`, `q`) and fragments.
-- `SettingsDialog.kt`: Pure Android framework `AlertDialog` (dark/light aware) displaying all 8 toggles, live session counters, disclaimer, and task restart via `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK`.
+- `SettingsDialog.kt`: Pure Android framework `AlertDialog` (dark/light aware) displaying all 10 toggles, live session counters (including `redgifsAudio` and `fpsThrottle`), disclaimer, and task restart via `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK`.
 
 ## Why `:app` avoids Kotlin stdlib helpers
 
@@ -28,7 +30,7 @@ Reddit ships its own R8-shrunk `kotlin.*` classes inside `classes4.dex`, where m
 
 ## `:patcher` bytecode rewriter
 
-### Structural anchors (19 anchors, 20 hook sites)
+### Structural anchors (23 anchors, 24 hook sites)
 
 All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots for R8-renamed parameter types:
 
@@ -53,14 +55,18 @@ All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots 
 | `external_auth_activity` | `com.reddit.session.ui.external.ExternalAuthActivity` | `onCreate` | Overrides the hardcoded `"release" == "benchmark"` gate via `RomadditRuntime.allowExternalAuth` while a browser session is pending |
 | `paged_feed_data` | `l920` (`PagedData`) | `<init>` | Filters Home/modern `FeedPagingDataSource` element lists through `RomadditRuntime.filterFeedElements` |
 | `hero_paged_feed_data` | `uap` (`HeroPagedData`) | `<init>` | Filters hero-backed paged feed element lists through `RomadditRuntime.filterFeedElements` |
+| `cronet_data_source` | `jje` (`CronetDataSource`) | `a` (`open`) | Rewrites Redgifs sentinel `DataSpec` to resolved MP4 with audio headers |
+| `default_http_data_source` | `unf` (`DefaultHttpDataSource`) | `a` (`open`) | Rewrites Redgifs sentinel `DataSpec` to resolved MP4 with audio headers |
+| `reddit_video_data_source` | `wmb0` (`RedditVideoDataSource`) | `a` (`open`) | Rewrites Redgifs sentinel `DataSpec` to resolved MP4 with audio headers |
+| `video_surface_frame_rate` | `xg0` (Media3 `VideoFrameReleaseHelper`) | `l` (`setSurfaceFrameRate`) | Blocks video autoplay from calling `Surface.setFrameRate` to downclock 120+ Hz displays |
 
 ### Dynamic symbol stamping
 
-`HostSymbolResolver.kt` inspects host coroutine/mapper classes and stamps `AD_POST_CLASS`, `PROMOTED_CELL_CLASS`, `RECOMMENDATION_CELL_CLASS`, `SURVEY_CELL_CLASS`, and `POST_CELLS_METHOD` into `HostSymbols.<clinit>` during payload generation. It also resolves `COMMENT_AD_ERROR_TYPE` and `COMMENT_AD_WRAPPER_TYPE` for the comment ad stub.
+`HostSymbolResolver.kt` inspects host coroutine/mapper classes and stamps all 15 `HostSymbols` fields into `HostSymbols.<clinit>` during payload generation (ad/promoted/recommendation/survey/metadata/video classes, fields, and `postCellsMethod`). It also resolves `COMMENT_AD_ERROR_TYPE` and `COMMENT_AD_WRAPPER_TYPE` for the comment ad stub.
 
 ### DEX 64K overflow spilling and ART profiles
 
-Reddit `2026.49.0` packs `classes.dex` (`65535` methods) and `classes5.dex` (`65536` methods) right against the 16-bit DEX table limit. `ApkPatcher.buildFittingDexPool` automatically spills non-pinned classes into the appended payload DEX (`classes12.dex`) while keeping `FrontpageApplication` pinned in `classes.dex`. `BaselineProfileFilter` remaps P010 `assets/dexopt/baseline.prof` and M002 `assets/dexopt/baseline.profm` across all 11 DEX entries and appends a synthetic profile for `classes12.dex`.
+Reddit `2026.49.0` packs `classes.dex` (`65535` methods) and `classes5.dex` (`65536` methods) right against the 16-bit DEX table limit. `ApkPatcher.buildFittingDexPool` automatically spills non-pinned classes into the appended payload DEX (`classes12.dex`) while keeping `FrontpageApplication` pinned in `classes.dex`. `BaselineProfileFilter` remaps P010 `assets/dexopt/baseline.prof` and M002 `assets/dexopt/baseline.profm` across all 11 DEX entries (excluding spilled classes so `prof` and `profm` stay 1:1) and appends a synthetic profile for `classes12.dex`. On-device `androidx.profileinstaller.ProfileInstallerInitializer` installs this profile automatically on first launch so the standalone APK compiles cleanly to `speed-profile` with no `.dm`, `adb`, or root required.
 
 ## OkHttp 5.x ABI note
 
