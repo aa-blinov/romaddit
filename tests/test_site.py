@@ -13,8 +13,8 @@ VERSION = re.search(
     r'versionName\s*=\s*"([^"]+)"',
     (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"),
 ).group(1)
-PATCHER_URL = f"https://github.com/aa-blinov/romaddit/releases/download/v{VERSION}/romaddit-patcher-{VERSION}.zip"
-PAYLOAD_URL = f"https://github.com/aa-blinov/romaddit/releases/download/v{VERSION}/romaddit-payload-{VERSION}.apk"
+FULL_URL = f"https://github.com/aa-blinov/romaddit/releases/download/v{VERSION}/romaddit-full-{VERSION}.apk"
+SHA256_URL = f"{FULL_URL}.sha256"
 
 
 def html_text_keys():
@@ -77,23 +77,21 @@ class LandingPageTests(unittest.TestCase):
     def test_dynamic_version_sync_and_no_reddit_version_in_hero(self):
         self.assertEqual(HTML.count("2026.49.0"), 1)
         self.assertIn('data-i18n="faq2A">Reddit 2026.49.0', HTML)
-        self.assertIn('data-release-asset="patcher"', HTML)
-        self.assertIn('data-release-asset="payload"', HTML)
-        self.assertIn('data-release-filename="patcher"', HTML)
-        self.assertIn('data-release-filename="payload"', HTML)
+        self.assertIn('data-release-asset="full"', HTML)
+        self.assertIn('data-release-asset="full-sha256"', HTML)
+        self.assertIn('data-release-filename="full"', HTML)
         self.assertIn("data-version-label", HTML)
         self.assertIn("api.github.com/repos/aa-blinov/romaddit/releases/latest", JS)
         self.assertIn("{version}", JS)
         self.assertNotIn("2026.49.0", re.search(r'heroLede: "([^"]+)"', JS).group(1))
 
     def test_download_links_point_to_release_assets(self):
-        self.assertIn(PATCHER_URL, HTML)
-        self.assertIn(PAYLOAD_URL, HTML)
-        self.assertGreaterEqual(HTML.count(PATCHER_URL), 3)
-        self.assertGreaterEqual(HTML.count(PAYLOAD_URL), 2)
+        self.assertIn(FULL_URL, HTML)
+        self.assertIn(SHA256_URL, HTML)
+        self.assertGreaterEqual(HTML.count(FULL_URL), 3)
         self.assertRegex(
             HTML,
-            r'id="heroDownload"\s+href="%s"' % re.escape(PATCHER_URL),
+            r'id="heroDownload"\s+href="%s"' % re.escape(FULL_URL),
         )
         self.assertIn("self-signed", HTML.lower())
 
@@ -104,9 +102,7 @@ class LandingPageTests(unittest.TestCase):
             "reddit, inc.",
             "self-signed",
             "unknown developer",
-            f"romaddit-patcher-{VERSION}.zip",
-            f"romaddit-payload-{VERSION}.apk",
-            "patched builds",
+            f"romaddit-full-{VERSION}.apk",
             "terms of service",
             "permanent ban",
             "warranty",
@@ -124,7 +120,7 @@ class LandingPageTests(unittest.TestCase):
         self.assertGreaterEqual(len(en_keys), 70)
 
     def test_russian_copy_and_language_switcher(self):
-        for phrase in ["для Reddit", "Скачать патчер", "Дисклеймер", "Частые вопросы", "телеметрию"]:
+        for phrase in ["для Reddit", "Скачать APK", "Дисклеймер", "Частые вопросы", "телеметрию"]:
             self.assertIn(phrase, JS)
         self.assertIn("lang-switch", HTML)
         self.assertIn('data-lang-btn="en"', HTML)
@@ -139,7 +135,7 @@ class LandingPageTests(unittest.TestCase):
             re.IGNORECASE,
         )
         self.assertIsNone(formal.search(JS))
-        for phrase in ["Храни", "Положи", "Запусти", "удали", "Верни"]:
+        for phrase in ["Скачай", "Установи", "удали", "Верни", "Проверяй"]:
             self.assertIn(phrase, JS)
 
     def test_faq_opens_one_item_at_a_time(self):

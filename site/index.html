@@ -50,7 +50,7 @@
       <div class="nav-links" id="nav-links" data-nav-links>
         <a href="#features" data-nav-link data-i18n="navFeatures">Features</a>
         <a href="#all-features" data-nav-link data-i18n="navAll">Full list</a>
-        <a href="#downloads" data-nav-link data-i18n="navBuilds">Patch &amp; Release</a>
+        <a href="#downloads" data-nav-link data-i18n="navBuilds">Download</a>
         <a href="#install" data-nav-link data-i18n="navInstall">Install</a>
         <a href="#faq" data-nav-link data-i18n="navFaq">FAQ</a>
       </div>
@@ -60,7 +60,7 @@
           <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="true">EN</button>
           <button type="button" class="lang-btn" data-lang-btn="ru" aria-pressed="false">RU</button>
         </div>
-        <a class="btn btn-dark btn-nav" data-release-asset="patcher" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-i18n="navDownload">Get Patcher</a>
+        <a class="btn btn-dark btn-nav" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-i18n="navDownload">Download APK</a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
           <span class="nav-toggle-label" data-i18n="navMenu">Menu</span>
           <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i></span>
@@ -76,11 +76,11 @@
         <h1 data-i18n="heroTitle">Take back control of Reddit.</h1>
         <p class="hero-lede" data-i18n="heroLede">Open-source native Android mod for Reddit without root or LSPatch. Cuts feed and comment ads, drops telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-release-asset="patcher" data-i18n="downloadPatcher">Download Patcher</a>
-          <a class="btn btn-secondary btn-large" href="#install" data-i18n="buildLocal">How to patch &amp; update</a>
+          <a class="btn btn-primary btn-large" id="heroDownload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-release-asset="full" data-i18n="downloadFull">Download APK</a>
+          <a class="btn btn-secondary btn-large" href="#install" data-i18n="howToInstall">How to install</a>
         </div>
         <p class="hero-note">
-          <span data-i18n="heroNote">Self-signed open-source patcher and runtime, not affiliated with Reddit or Google. Modifying the app carries account risk, so use a secondary account.</span>
+          <span data-i18n="heroNote">Self-signed open-source APK, not affiliated with Reddit or Google. Modifying the app carries account risk, so use a secondary account.</span>
           <a class="inline-link" href="https://github.com/aa-blinov/romaddit" data-i18n="viewSource">Source on GitHub</a>
         </p>
       </div>
@@ -270,35 +270,25 @@
     <section class="surface-band" id="downloads" aria-labelledby="downloads-heading">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="downloads-heading" data-i18n="buildsTitle">Release assets and local patching</h2>
-          <p data-i18n="buildsSub">Romaddit distributes its open-source patcher and R8-shrunk payload without bundling Reddit's proprietary APK.</p>
+          <h2 id="downloads-heading" data-i18n="buildsTitle">Download Romaddit</h2>
+          <p data-i18n="buildsSub">One ready-to-install APK for arm64-v8a Android with no adb, root, or LSPatch required.</p>
         </div>
 
-        <div class="builds-grid">
+        <div class="builds-grid builds-grid-single">
           <article class="build-card build-card-primary">
-            <p class="build-tag" data-i18n="buildPatcherTag">Recommended</p>
-            <h3>Patcher Archive</h3>
-            <p class="build-file" data-release-filename="patcher">romaddit-patcher-0.1.0.zip</p>
-            <p class="build-desc" data-i18n="buildPatcherDesc">Standalone dexlib2 bytecode rewriter with structural anchor verification and dynamic HostSymbol resolution.</p>
+            <p class="build-tag" data-i18n="buildFullTag">Ready to install</p>
+            <h3>Romaddit Full APK</h3>
+            <p class="build-file" data-release-filename="full">romaddit-full-0.1.0.apk</p>
+            <p class="build-desc" data-i18n="buildFullDesc">Single standalone APK for arm64-v8a Android with all 10 features built in. Uses com.reddit.frontpage so Reddit links open natively.</p>
             <ul class="build-points">
-              <li data-i18n="bp1">Patches your own arm64-v8a Reddit APK or .apkm bundle</li>
-              <li data-i18n="bp2">Handles 64K DEX method overflow automatically</li>
-              <li data-i18n="bp3">Verifies every anchor before writing output DEX files</li>
+              <li data-i18n="bf1">Remove stock Reddit once before the first install</li>
+              <li data-i18n="bf2">Install directly on your phone with no adb, root, or LSPatch</li>
+              <li data-i18n="bf3">Future updates install over the existing app without losing login</li>
             </ul>
-            <a class="btn btn-primary" data-release-asset="patcher" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-i18n="downloadPatcher">Download Patcher</a>
-          </article>
-
-          <article class="build-card">
-            <p class="build-tag" data-i18n="buildPayloadTag">Runtime payload</p>
-            <h3>Native Payload APK</h3>
-            <p class="build-file" data-release-filename="payload">romaddit-payload-0.1.0.apk</p>
-            <p class="build-desc" data-i18n="buildPayloadDesc">Shrunk Kotlin/JVM runtime injected directly into the host APK as an extra classesN.dex file.</p>
-            <ul class="build-points">
-              <li data-i18n="br1">Built with R8 and verified against SHA256SUMS</li>
-              <li data-i18n="br2">Zero external trackers, zero companion app required</li>
-              <li data-i18n="br3">Signed output uses your persistent local release key</li>
-            </ul>
-            <a class="btn btn-secondary" data-release-asset="payload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-payload-0.1.0.apk" data-i18n="downloadPayload">Download Payload</a>
+            <div class="build-actions">
+              <a class="btn btn-primary" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-i18n="downloadFull">Download APK</a>
+              <a class="inline-link" data-release-asset="full-sha256" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk.sha256">SHA-256</a>
+            </div>
           </article>
         </div>
       </div>
@@ -306,32 +296,29 @@
 
     <section class="section-band wrap" id="install" aria-labelledby="install-heading">
       <div class="section-head">
-        <h2 id="install-heading" data-i18n="installTitle">Patch, install, and upgrade</h2>
+        <h2 id="install-heading" data-i18n="installTitle">Installation</h2>
       </div>
 
       <div class="install-grid">
         <article class="install-step">
           <span class="step-num" aria-hidden="true">01</span>
-          <h3 data-i18n="step1Title">Provide a base Reddit APK</h3>
-          <p data-i18n="step1Text">Place an arm64-v8a Reddit APK or .apkm bundle inside work/. Never commit proprietary APKs or signing keys.</p>
+          <h3 data-i18n="step1Title">Download the APK</h3>
+          <p data-i18n="step1Text">Save the single APK right on your phone from the latest GitHub release.</p>
           <div class="step-links">
-            <a class="inline-link" data-release-asset="patcher" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-patcher-0.1.0.zip" data-i18n="step1PatcherLink">romaddit-patcher-0.1.0.zip</a>
-            <a class="inline-link" data-release-asset="payload" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-payload-0.1.0.apk" data-i18n="step1PayloadLink">romaddit-payload-0.1.0.apk</a>
+            <a class="inline-link" data-release-asset="full" href="https://github.com/aa-blinov/romaddit/releases/download/v0.1.0/romaddit-full-0.1.0.apk" data-i18n="step1FullLink">romaddit-full-0.1.0.apk</a>
           </div>
         </article>
 
         <article class="install-step">
           <span class="step-num" aria-hidden="true">02</span>
-          <h3 data-i18n="step2Title">Run the build script</h3>
-          <p data-i18n="step2Text">The script merges splits, verifies anchors, builds the payload, rewrites DEX bytecode, aligns to 16 KiB, and signs with work/keystore/romaddit-release.p12.</p>
-          <pre class="step-cmd"><code>./scripts/build-patched.sh</code></pre>
+          <h3 data-i18n="step2Title">Install directly on your phone</h3>
+          <p data-i18n="step2Text">Uninstall stock Reddit once before the first install, then tap the downloaded APK. Later updates install right over it and keep your login intact.</p>
         </article>
 
         <article class="install-step">
           <span class="step-num" aria-hidden="true">03</span>
-          <h3 data-i18n="step3Title">Install or upgrade in place</h3>
-          <p data-i18n="step3Text">Remove stock Reddit once before the first install. Tap the single standalone APK on your phone with no adb or root required; later updates reuse your local keystore to keep your login intact.</p>
-          <pre class="step-cmd"><code>adb install -r out/romaddit-*-signed.apk</code></pre>
+          <h3 data-i18n="step3Title">Sign in and tweak settings</h3>
+          <p data-i18n="step3Text">Sign in via Log in via browser, then open You, Settings, and tap the orange Romaddit button to toggle any of the 10 features.</p>
         </article>
       </div>
     </section>
@@ -340,24 +327,24 @@
       <div class="faq-layout">
         <div class="faq-intro">
           <h2 id="faq-heading" data-i18n="faqTitle">FAQ</h2>
-          <p data-i18n="faqSub">Practical answers about compatibility, upgrades, and known limits.</p>
+          <p data-i18n="faqSub">Practical answers about compatibility, updates, and known limits.</p>
         </div>
         <div class="faq-list">
           <details name="faq">
-            <summary><span data-i18n="faq1Q">Do I need root or LSPatch?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq1A">No. Romaddit patches DEX bytecode directly before installation and runs as a normal arm64-v8a Android app.</p></div>
+            <summary><span data-i18n="faq1Q">Do I need root, adb, or LSPatch?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq1A">No. Romaddit is a single standalone APK for 64-bit arm64-v8a Android phones and installs just like any regular app.</p></div>
           </details>
           <details name="faq">
-            <summary><span data-i18n="faq2Q">Which Reddit version is verified?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) is verified on Android 15. All 23 structural anchors resolve uniquely without hardcoded obfuscated names.</p></div>
+            <summary><span data-i18n="faq2Q">Which Reddit version is inside?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq2A">Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) verified on Android 15. Disable Google Play auto-updates so the store does not overwrite Romaddit.</p></div>
           </details>
           <details name="faq">
-            <summary><span data-i18n="faq3Q">How do Reddit base-APK updates work?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq3A">Drop the newer Reddit .apk or .apkm into work/ and rerun ./scripts/build-patched.sh. The patcher re-resolves anchors and signs with the same local keystore so adb install -r preserves your data.</p></div>
+            <summary><span data-i18n="faq3Q">How do updates work?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p data-i18n="faq3A">Download the newer APK from this page and tap it to install over the existing app. Every release uses the same signing key so your login and settings stay intact.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq4Q">Why does Android show an unknown developer warning?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-            <div class="faq-body"><p data-i18n="faq4A">Your patched APK is self-signed outside Google Play. Keep your local keystore private and verify SHA-256 checksums for downloaded release archives.</p></div>
+            <div class="faq-body"><p data-i18n="faq4A">Romaddit is self-signed outside Google Play. Check the SHA-256 checksum on GitHub Releases before installing.</p></div>
           </details>
           <details name="faq">
             <summary><span data-i18n="faq5Q">Does Romaddit collect any data?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -374,7 +361,7 @@
         </div>
         <div class="disclaimer-copy">
           <p data-i18n="disc1">Independent, self-signed project, not affiliated with Reddit, Inc. or Google. Android's unknown developer warning is expected during installation.</p>
-          <p data-i18n="disc2">romaddit-patcher-0.1.0.zip and romaddit-payload-0.1.0.apk produce patched builds provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.</p>
+          <p data-i18n="disc2">romaddit-full-0.1.0.apk is provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.</p>
         </div>
       </div>
     </section>

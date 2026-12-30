@@ -15,21 +15,20 @@
       brandAria: "Romaddit home",
       navFeatures: "Features",
       navAll: "Full list",
-      navBuilds: "Patch & Release",
+      navBuilds: "Download",
       navInstall: "Install",
       navFaq: "FAQ",
       navDisclaimer: "Disclaimer",
-      navDownload: "Get Patcher",
+      navDownload: "Download APK",
       navMenu: "Menu",
       navClose: "Close",
       langAria: "Language",
       iconAlt: "Romaddit app icon",
       heroTitle: "Take back control of Reddit.",
       heroLede: "Open-source native Android mod for Reddit without root or LSPatch. Cuts feed and comment ads, drops telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz.",
-      downloadPatcher: "Download Patcher",
-      downloadPayload: "Download Payload",
-      buildLocal: "How to patch & update",
-      heroNote: "Self-signed open-source patcher and runtime, not affiliated with Reddit or Google. Modifying the app carries account risk, so use a secondary account.",
+      downloadFull: "Download APK",
+      howToInstall: "How to install",
+      heroNote: "Self-signed open-source APK, not affiliated with Reddit or Google. Modifying the app carries account risk, so use a secondary account.",
       viewSource: "Source on GitHub",
       showcaseTabsAria: "Preview screens",
       tabFeed: "Clean Feed",
@@ -98,42 +97,36 @@
       fAnchorsD: "23 structural anchors and dynamic symbol resolution stamp 15 HostSymbols at patch time with zero hardcoded obfuscated names.",
       fAlignT: "ART Profiles and 16 KiB Alignment",
       fAlignD: "Remaps P010 baseline.prof and M002 baseline.profm with a synthetic payload profile, aligns ZIP pages to 16 KiB, and signs with a persistent local keystore.",
-      buildsTitle: "Release assets and local patching",
-      buildsSub: "Romaddit distributes its open-source patcher and R8-shrunk payload without bundling Reddit's proprietary APK.",
-      buildPatcherTag: "Recommended",
-      buildPatcherDesc: "Standalone dexlib2 bytecode rewriter with structural anchor verification and dynamic HostSymbol resolution.",
-      bp1: "Patches your own arm64-v8a Reddit APK or .apkm bundle",
-      bp2: "Handles 64K DEX method overflow automatically",
-      bp3: "Verifies every anchor before writing output DEX files",
-      buildPayloadTag: "Runtime payload",
-      buildPayloadDesc: "Shrunk Kotlin/JVM runtime injected directly into the host APK as an extra classesN.dex file.",
-      br1: "Built with R8 and verified against SHA256SUMS",
-      br2: "Zero external trackers, zero companion app required",
-      br3: "Signed output uses your persistent local release key",
-      installTitle: "Patch, install, and upgrade",
-      step1Title: "Provide a base Reddit APK",
-      step1Text: "Place an arm64-v8a Reddit APK or .apkm bundle inside work/. Never commit proprietary APKs or signing keys.",
-      step1PatcherLink: "romaddit-patcher-{version}.zip",
-      step1PayloadLink: "romaddit-payload-{version}.apk",
-      step2Title: "Run the build script",
-      step2Text: "The script merges splits, verifies anchors, builds the payload, rewrites DEX bytecode, aligns to 16 KiB, and signs with work/keystore/romaddit-release.p12.",
-      step3Title: "Install or upgrade in place",
-      step3Text: "Remove stock Reddit once before the first install. Tap the single standalone APK on your phone with no adb or root required; later updates reuse your local keystore to keep your login intact.",
+      buildsTitle: "Download Romaddit",
+      buildsSub: "One ready-to-install APK for arm64-v8a Android with no adb, root, or LSPatch required.",
+      buildFullTag: "Ready to install",
+      buildFullDesc: "Single standalone APK for arm64-v8a Android with all 10 features built in. Uses com.reddit.frontpage so Reddit links open natively.",
+      bf1: "Remove stock Reddit once before the first install",
+      bf2: "Install directly on your phone with no adb, root, or LSPatch",
+      bf3: "Future updates install over the existing app without losing login",
+      installTitle: "Installation",
+      step1Title: "Download the APK",
+      step1Text: "Save the single APK right on your phone from the latest GitHub release.",
+      step1FullLink: "romaddit-full-{version}.apk",
+      step2Title: "Install directly on your phone",
+      step2Text: "Uninstall stock Reddit once before the first install, then tap the downloaded APK. Later updates install right over it and keep your login intact.",
+      step3Title: "Sign in and tweak settings",
+      step3Text: "Sign in via Log in via browser, then open You, Settings, and tap the orange Romaddit button to toggle any of the 10 features.",
       faqTitle: "FAQ",
-      faqSub: "Practical answers about compatibility, upgrades, and known limits.",
-      faq1Q: "Do I need root or LSPatch?",
-      faq1A: "No. Romaddit patches DEX bytecode directly before installation and runs as a normal arm64-v8a Android app.",
-      faq2Q: "Which Reddit version is verified?",
-      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) is verified on Android 15. All 23 structural anchors resolve uniquely without hardcoded obfuscated names.",
-      faq3Q: "How do Reddit base-APK updates work?",
-      faq3A: "Drop the newer Reddit .apk or .apkm into work/ and rerun ./scripts/build-patched.sh. The patcher re-resolves anchors and signs with the same local keystore so adb install -r preserves your data.",
+      faqSub: "Practical answers about compatibility, updates, and known limits.",
+      faq1Q: "Do I need root, adb, or LSPatch?",
+      faq1A: "No. Romaddit is a single standalone APK for 64-bit arm64-v8a Android phones and installs just like any regular app.",
+      faq2Q: "Which Reddit version is inside?",
+      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) verified on Android 15. Disable Google Play auto-updates so the store does not overwrite Romaddit.",
+      faq3Q: "How do updates work?",
+      faq3A: "Download the newer APK from this page and tap it to install over the existing app. Every release uses the same signing key so your login and settings stay intact.",
       faq4Q: "Why does Android show an unknown developer warning?",
-      faq4A: "Your patched APK is self-signed outside Google Play. Keep your local keystore private and verify SHA-256 checksums for downloaded release archives.",
+      faq4A: "Romaddit is self-signed outside Google Play. Check the SHA-256 checksum on GitHub Releases before installing.",
       faq5Q: "Does Romaddit collect any data?",
       faq5A: "No. Preferences stay in local SharedPreferences (romaddit_prefs) and telemetry blocking drops requests inside the Reddit process without contacting any maintainer server.",
       disclaimerTitle: "Disclaimer",
       disc1: "Independent, self-signed project, not affiliated with Reddit, Inc. or Google. Android's unknown developer warning is expected during installation.",
-      disc2: "romaddit-patcher-{version}.zip and romaddit-payload-{version}.apk produce patched builds provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.",
+      disc2: "romaddit-full-{version}.apk is provided as-is without warranty. Modifying Reddit may violate its Terms of Service and risk a permanent ban, so use a secondary account.",
       footerProject: "Project links",
       footerGithub: "GitHub",
       footerReleases: "Releases",
@@ -145,21 +138,20 @@
       brandAria: "На главную Romaddit",
       navFeatures: "Возможности",
       navAll: "Полный список",
-      navBuilds: "Патчер и релиз",
+      navBuilds: "Скачать",
       navInstall: "Установка",
       navFaq: "Вопросы",
       navDisclaimer: "Дисклеймер",
-      navDownload: "Скачать патчер",
+      navDownload: "Скачать APK",
       navMenu: "Меню",
       navClose: "Закрыть",
       langAria: "Язык",
       iconAlt: "Иконка приложения Romaddit",
       heroTitle: "Верни контроль над Reddit.",
       heroLede: "Открытый нативный Android-мод для Reddit без root и LSPatch. Убирает рекламу в ленте и комментариях, режет телеметрию, скрывает рекомендации, включает звук в Redgifs, сохраняет медиа без водяных знаков, чистит ссылки и держит 120+ Гц.",
-      downloadPatcher: "Скачать патчер",
-      downloadPayload: "Скачать payload",
-      buildLocal: "Как пропатчить и обновить",
-      heroNote: "Самоподписанный открытый патчер и рантайм, не связанный с Reddit или Google. Изменение приложения несет риск для аккаунта, лучше использовать запасной.",
+      downloadFull: "Скачать APK",
+      howToInstall: "Как поставить",
+      heroNote: "Самоподписанный открытый APK, не связанный с Reddit или Google. Изменение приложения несет риск для аккаунта, лучше заходить с запасного.",
       viewSource: "Код на GitHub",
       showcaseTabsAria: "Экраны предпросмотра",
       tabFeed: "Чистая лента",
@@ -228,42 +220,36 @@
       fAnchorsD: "23 структурных якоря и автопоиск символов записывают 15 HostSymbols при патчинге без захардкоженных обфусцированных имен.",
       fAlignT: "ART-профили и выравнивание 16 КиБ",
       fAlignD: "Переносит P010 baseline.prof и M002 baseline.profm с профилем payload, выравнивает ZIP по 16 КиБ и подписывает постоянным локальным ключом.",
-      buildsTitle: "Файлы релиза и локальный патчинг",
-      buildsSub: "Romaddit публикует открытый патчер и сжатый R8 рантайм без распространения чужого APK Reddit.",
-      buildPatcherTag: "Рекомендуется",
-      buildPatcherDesc: "Автономный патчер на dexlib2 со структурной проверкой якорей и динамическим поиском HostSymbols.",
-      bp1: "Патчит твой arm64-v8a APK или бандл .apkm Reddit",
-      bp2: "Сам переносит классы при переполнении лимита 64K методов DEX",
-      bp3: "Проверяет каждый якорь до записи итоговых DEX-файлов",
-      buildPayloadTag: "Рантайм payload",
-      buildPayloadDesc: "Компактный Kotlin/JVM-рантайм, который встраивается в хост-APK как отдельный classesN.dex.",
-      br1: "Собирается с R8 и проверяется по SHA256SUMS",
-      br2: "Ноль сторонних трекеров и без отдельного приложения",
-      br3: "Итоговая сборка подписывается твоим постоянным ключом",
-      installTitle: "Патчинг, установка и обновление",
-      step1Title: "Подготовь базовый APK Reddit",
-      step1Text: "Положи arm64-v8a APK или бандл .apkm Reddit в папку work/. Никогда не коммить чужие APK и ключи подписи.",
-      step1PatcherLink: "romaddit-patcher-{version}.zip",
-      step1PayloadLink: "romaddit-payload-{version}.apk",
-      step2Title: "Запусти скрипт сборки",
-      step2Text: "Скрипт объединит сплиты, проверит якоря, соберет payload, пропатчит DEX, выровняет по 16 КиБ и подпишет ключом work/keystore/romaddit-release.p12.",
-      step3Title: "Установи или обнови поверх",
-      step3Text: "Перед первой установкой один раз удали обычный Reddit. Дальше ставь один готовый APK прямо с телефона без adb и root; обновления с тем же ключом сохраняют вход.",
+      buildsTitle: "Скачать Romaddit",
+      buildsSub: "Один готовый APK для arm64-v8a Android без adb, root и LSPatch.",
+      buildFullTag: "Готово к установке",
+      buildFullDesc: "Единый автономный APK для arm64-v8a Android со всеми 10 функциями внутри. Использует пакет com.reddit.frontpage, поэтому ссылки Reddit открываются штатно.",
+      bf1: "Один раз удали обычный Reddit перед первой установкой",
+      bf2: "Ставь прямо с телефона без adb, root и LSPatch",
+      bf3: "Новые версии ставятся поверх без потери логина",
+      installTitle: "Установка",
+      step1Title: "Скачай APK",
+      step1Text: "Сохрани один файл прямо на телефон из последнего релиза на GitHub.",
+      step1FullLink: "romaddit-full-{version}.apk",
+      step2Title: "Установи прямо с телефона",
+      step2Text: "Перед первой установкой один раз удали обычный Reddit, потом нажми на скачанный APK. Обновления ставятся поверх и сохраняют вход.",
+      step3Title: "Зайди и настрой под себя",
+      step3Text: "Зайди через Log in via browser, затем открой You, Settings и нажми оранжевую кнопку Romaddit, чтобы переключать любые из 10 функций.",
       faqTitle: "Частые вопросы",
       faqSub: "Короткие ответы про совместимость, обновления и ограничения.",
-      faq1Q: "Нужен ли root или LSPatch?",
-      faq1A: "Нет. Romaddit переписывает DEX-байткод до установки и работает как обычное приложение Android arm64-v8a.",
-      faq2Q: "Какая версия Reddit проверена?",
-      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a) проверен на Android 15. Все 23 структурных якоря находятся однозначно без жестко прописанных обфусцированных имен.",
-      faq3Q: "Как обновлять базовый APK Reddit?",
-      faq3A: "Положи новый .apk или .apkm Reddit в work/ и снова запусти ./scripts/build-patched.sh. Патчер заново найдет якоря и подпишет тем же ключом, чтобы adb install -r сохранил данные.",
+      faq1Q: "Нужны ли root, adb или LSPatch?",
+      faq1A: "Нет. Romaddit ставится как обычное приложение из одного APK на 64-битные телефоны arm64-v8a.",
+      faq2Q: "Какая версия Reddit внутри?",
+      faq2A: "Reddit 2026.49.0 (versionCode 2649050, arm64-v8a), проверен на Android 15. Отключи автообновление в Google Play, чтобы стор не перезаписал Romaddit.",
+      faq3Q: "Как работают обновления?",
+      faq3A: "Скачай свежий APK с этой страницы и установи поверх текущего. Все релизы подписаны одним ключом, поэтому вход и настройки не слетают.",
       faq4Q: "Почему Android предупреждает о неизвестном разработчике?",
-      faq4A: "Собранный APK самоподписан вне Google Play. Храни локальный ключ в секрете и проверяй контрольные суммы SHA-256 для скачанных архивов релиза.",
+      faq4A: "Romaddit самоподписан вне Google Play. Проверяй контрольную сумму SHA-256 на странице релизов GitHub перед установкой.",
       faq5Q: "Собирает ли Romaddit какие-нибудь данные?",
       faq5A: "Нет. Настройки лежат локально в SharedPreferences (romaddit_prefs), а блокировка телеметрии отбрасывает запросы внутри процесса Reddit без внешних серверов.",
       disclaimerTitle: "Дисклеймер",
       disc1: "Независимый самоподписанный проект, не связанный с Reddit, Inc. или Google. Предупреждение Android о неизвестном разработчике нормально при установке.",
-      disc2: "romaddit-patcher-{version}.zip и romaddit-payload-{version}.apk создают пропатченные сборки «как есть» без гарантий. Изменение Reddit может нарушать Условия использования и привести к блокировке аккаунта, поэтому лучше заходить с запасного.",
+      disc2: "romaddit-full-{version}.apk распространяется «как есть» без гарантий. Изменение Reddit может нарушать Условия использования и привести к блокировке аккаунта, поэтому лучше заходить с запасного.",
       footerProject: "Ссылки проекта",
       footerGithub: "GitHub",
       footerReleases: "Релизы",
@@ -325,22 +311,19 @@
     currentVersion = clean;
     document.documentElement.setAttribute("data-version", clean);
 
-    var patcherFile = "romaddit-patcher-" + clean + ".zip";
-    var payloadFile = "romaddit-payload-" + clean + ".apk";
-    var patcherUrl = RELEASE_BASE_URL + "/v" + clean + "/" + patcherFile;
-    var payloadUrl = RELEASE_BASE_URL + "/v" + clean + "/" + payloadFile;
+    var fullFile = "romaddit-full-" + clean + ".apk";
+    var shaFile = fullFile + ".sha256";
+    var fullUrl = RELEASE_BASE_URL + "/v" + clean + "/" + fullFile;
+    var shaUrl = RELEASE_BASE_URL + "/v" + clean + "/" + shaFile;
 
-    Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="patcher"]'), function (link) {
-      link.setAttribute("href", patcherUrl);
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="full"]'), function (link) {
+      link.setAttribute("href", fullUrl);
     });
-    Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="payload"]'), function (link) {
-      link.setAttribute("href", payloadUrl);
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-release-asset="full-sha256"]'), function (link) {
+      link.setAttribute("href", shaUrl);
     });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-release-filename="patcher"]'), function (node) {
-      node.textContent = patcherFile;
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-release-filename="payload"]'), function (node) {
-      node.textContent = payloadFile;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-release-filename="full"]'), function (node) {
+      node.textContent = fullFile;
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-version-label]"), function (node) {
       node.textContent = "v" + clean;
@@ -407,8 +390,8 @@
     var meta = document.querySelector('meta[name="description"]');
     if (meta) {
       meta.setAttribute("content", currentLang === "ru"
-        ? "Открытый нативный Android-мод для Reddit без root. Убирает рекламу в ленте и комментариях, блокирует телеметрию, скрывает рекомендации, сохраняет медиа без водяных знаков и чистит ссылки."
-        : "Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, saves media without watermarks, and cleans share links.");
+        ? "Открытый нативный Android-мод для Reddit без root. Убирает рекламу в ленте и комментариях, блокирует телеметрию, скрывает рекомендации, включает звук в Redgifs, сохраняет медиа без водяных знаков, чистит ссылки и держит 120+ Гц."
+        : "Open-source native DEX bytecode mod for Reddit on Android without root. Removes feed and comment ads, blocks telemetry, hides recommended clutter, plays Redgifs with audio, saves media without watermarks, cleans share links, and unlocks 120+ Hz.");
     }
 
     root.classList.remove("i18n-boot");
@@ -452,9 +435,8 @@
         return;
       }
       if (Array.isArray(data.assets) && data.assets.length > 0) {
-        var hasPatcher = data.assets.some(function (a) { return a && a.name === "romaddit-patcher-" + ver + ".zip"; });
-        var hasPayload = data.assets.some(function (a) { return a && a.name === "romaddit-payload-" + ver + ".apk"; });
-        if (!hasPatcher || !hasPayload) {
+        var hasFull = data.assets.some(function (a) { return a && a.name === "romaddit-full-" + ver + ".apk"; });
+        if (!hasFull) {
           return;
         }
       }

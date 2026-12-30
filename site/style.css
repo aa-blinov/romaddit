@@ -801,6 +801,20 @@ input {
   gap: 20px;
 }
 
+.builds-grid-single {
+  max-width: 580px;
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.build-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: auto;
+}
+
 .build-card {
   padding: 30px;
   background: var(--bg);
