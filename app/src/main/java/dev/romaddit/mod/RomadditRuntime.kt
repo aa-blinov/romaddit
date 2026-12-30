@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -59,11 +60,48 @@ object RomadditRuntime {
     private val shareLinksCleanedCount = AtomicInteger(0)
     private val playIntegrityBypassedCount = AtomicInteger(0)
     private val scriptLoginCount = AtomicInteger(0)
+    private val redgifsAudioResolvedCount = AtomicInteger(0)
+    private val videoRefreshThrottleBlockedCount = AtomicInteger(0)
+    private val highRefreshRateLogged = AtomicBoolean(false)
     private val pendingRelaunchAfterBrowserLogin = AtomicBoolean(false)
 
     private val cellMethodCache = ConcurrentHashMap<Class<*>, Method>(64)
     private val noCellMethodClasses = ConcurrentHashMap<Class<*>, Boolean>(64)
     private val authIconHideCache = ConcurrentHashMap<Int, Boolean>(16)
+
+    @Volatile
+    private var metadataRecommendedField: java.lang.reflect.Field? = null
+    private val metadataRecommendedFieldChecked = AtomicBoolean(false)
+
+    @Volatile private var metadataDomainField: java.lang.reflect.Field? = null
+    @Volatile private var metadataPathField: java.lang.reflect.Field? = null
+    private val metadataLinkFieldsChecked = AtomicBoolean(false)
+
+    @Volatile private var videoUrlField: java.lang.reflect.Field? = null
+    @Volatile private var videoIsGifField: java.lang.reflect.Field? = null
+    @Volatile private var videoTypeField: java.lang.reflect.Field? = null
+    @Volatile private var videoMp4DetailsField: java.lang.reflect.Field? = null
+    @Volatile private var videoMediaSynthesisField: java.lang.reflect.Field? = null
+    @Volatile private var videoTypeMp4Enum: Any? = null
+    @Volatile private var cachedMetaClass: Class<*>? = null
+    @Volatile private var cachedVideoClass: Class<*>? = null
+    private val videoFieldsChecked = AtomicBoolean(false)
+    private val cronetHookLogged = AtomicBoolean(false)
+
+    @Volatile private var dataSpecUriField: java.lang.reflect.Field? = null
+    @Volatile private var dataSpecBuildUponMethod: Method? = null
+    @Volatile private var builderUriField: java.lang.reflect.Field? = null
+    @Volatile private var builderHeadersField: java.lang.reflect.Field? = null
+    @Volatile private var builderBuildMethod: Method? = null
+    private val dataSpecReflectionChecked = AtomicBoolean(false)
+
+    private val CELLS_EXTRACTOR: (Any) -> Iterable<Any?>? = { item -> extractCells(item) }
+    private val RECOMMENDED_CELL_CHECKER: (Any) -> Boolean = { cell -> isRecommendedMetadataCell(cell) }
+    private val REDGIFS_POST_LISTENER = object : FeedFilterRules.KeptItemListener {
+        override fun onKept(item: Any, cells: Iterable<Any?>?) {
+            rewriteRedgifsPostIfNeeded(item, cells)
+        }
+    }
 
     @JvmStatic
     fun onApplicationCreate(app: Application) {
@@ -79,6 +117,7 @@ object RomadditRuntime {
                         if (currentActivity?.get() !== activity) {
                             currentActivity = WeakReference(activity)
                         }
+                        applyHighRefreshRate(activity)
                         activity.runOnUiThread {
                             try {
                                 injectBrowserLoginButton(activity)
@@ -97,6 +136,7 @@ object RomadditRuntime {
                         if (currentActivity?.get() !== activity) {
                             currentActivity = WeakReference(activity)
                         }
+                        applyHighRefreshRate(activity)
                     }
 
                     override fun onActivityPaused(activity: Activity) {}
@@ -193,7 +233,9 @@ object RomadditRuntime {
         val padH = (18f * density).toInt()
         val padV = (11f * density).toInt()
         val marginEnd = (20f * density).toInt()
-        val marginBottom = (36f * density).toInt()
+        val navResId = activity.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        val navBarHeight = if (navResId > 0) activity.resources.getDimensionPixelSize(navResId) else 0
+        val marginBottom = navBarHeight + (28f * density).toInt()
 
         val pill = TextView(activity).apply {
             tag = SETTINGS_FAB_TAG
@@ -228,6 +270,72 @@ object RomadditRuntime {
         content.addView(pill, lp)
     }
 
+    private fun applyHighRefreshRate(activity: Activity) {
+        try {
+            val window = activity.window ?: return
+            val lp = window.attributes ?: return
+            if (!RomadditPrefs.cachedHighRefreshRate) {
+                if (lp.preferredDisplayModeId != 0 || lp.preferredRefreshRate != 0f) {
+                    lp.preferredDisplayModeId = 0
+                    lp.preferredRefreshRate = 0f
+                    window.attributes = lp
+                }
+                return
+            }
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity.display
+            } else {
+                @Suppress("DEPRECATION")
+                activity.windowManager.defaultDisplay
+            }
+            if (display == null) return
+            val curMode = display.mode ?: return
+            val supported = display.supportedModes ?: return
+            val count = supported.size
+            if (count == 0) return
+            val infos = Array<DisplayModeInfo>(count) { idx ->
+                val m = supported[idx]
+                DisplayModeInfo(m.modeId, m.physicalWidth, m.physicalHeight, m.refreshRate)
+            }
+            val best = DisplayModeSelector.pickHighestRefreshMode(
+                infos,
+                curMode.physicalWidth,
+                curMode.physicalHeight
+            ) ?: return
+            if (lp.preferredDisplayModeId != best.modeId || lp.preferredRefreshRate != best.refreshRate) {
+                lp.preferredDisplayModeId = best.modeId
+                lp.preferredRefreshRate = best.refreshRate
+                window.attributes = lp
+            }
+            if (Build.VERSION.SDK_INT >= 34) {
+                window.setFrameRateBoostOnTouchEnabled(true)
+            }
+            if (highRefreshRateLogged.compareAndSet(false, true)) {
+                Log.i(
+                    TAG,
+                    "high refresh rate active: modeId=" + best.modeId +
+                        " hz=" + best.refreshRate +
+                        " modes=" + count
+                )
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    @JvmStatic
+    fun shouldPreventVideoFrameRateThrottle(frameRate: Float): Boolean {
+        return try {
+            if (RomadditPrefs.cachedHighRefreshRate && frameRate > 0f) {
+                videoRefreshThrottleBlockedCount.incrementAndGet()
+                true
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     @JvmStatic
     fun filterFeedElements(list: List<*>?): List<*>? {
         try {
@@ -235,25 +343,336 @@ object RomadditRuntime {
             val removeAds = RomadditPrefs.cachedRemoveAds
             val hideRecommended = RomadditPrefs.cachedHideRecommended
             val hideClutter = RomadditPrefs.cachedHideClutter
-            if (!removeAds && !hideRecommended && !hideClutter) return list
+            val redgifsAudio = RomadditPrefs.cachedRedgifsAudio
+            if (!removeAds && !hideRecommended && !hideClutter && !redgifsAudio) return list
 
-            val result = FeedFilterRules.filterElements(
-                elements = list,
-                removeAds = removeAds,
-                hideRecommended = hideRecommended,
-                hideClutter = hideClutter,
-                cellsExtractor = { item -> extractCells(item) }
-            )
-            if (result.totalRemoved > 0) {
-                if (result.adsRemoved > 0) adsBlockedCount.addAndGet(result.adsRemoved)
-                if (result.recommendedRemoved > 0) recommendedHiddenCount.addAndGet(result.recommendedRemoved)
-                if (result.clutterRemoved > 0) clutterHiddenCount.addAndGet(result.clutterRemoved)
-                return result.elements
+            if (removeAds || hideRecommended || hideClutter) {
+                val result = FeedFilterRules.filterElements(
+                    elements = list,
+                    removeAds = removeAds,
+                    hideRecommended = hideRecommended,
+                    hideClutter = hideClutter,
+                    cellsExtractor = CELLS_EXTRACTOR,
+                    recommendedCellChecker = RECOMMENDED_CELL_CHECKER,
+                    keptItemListener = if (redgifsAudio) REDGIFS_POST_LISTENER else null
+                )
+                if (result.totalRemoved > 0) {
+                    if (result.adsRemoved > 0) adsBlockedCount.addAndGet(result.adsRemoved)
+                    if (result.recommendedRemoved > 0) recommendedHiddenCount.addAndGet(result.recommendedRemoved)
+                    if (result.clutterRemoved > 0) clutterHiddenCount.addAndGet(result.clutterRemoved)
+                    return result.elements
+                }
+                return list
+            }
+
+            var i = 0
+            val sz = list.size
+            while (i < sz) {
+                val item = list[i]
+                if (item != null) {
+                    rewriteRedgifsPostIfNeeded(item, null)
+                }
+                i++
             }
             return list
         } catch (_: Throwable) {
             return list
         }
+    }
+
+    private fun rewriteRedgifsPostIfNeeded(item: Any, preExtractedCells: Iterable<Any?>?) {
+        try {
+            val cells = preExtractedCells ?: extractCells(item) ?: return
+            val metaClass = HostSymbols.METADATA_CELL_CLASS
+            val videoClass = HostSymbols.VIDEO_ELEMENT_CLASS
+            if ((metaClass as java.lang.String).length == 0 || (videoClass as java.lang.String).length == 0) return
+
+            var metaCls = cachedMetaClass
+            var videoCls = cachedVideoClass
+            var metaCell: Any? = null
+            var videoCell: Any? = null
+            for (cell in cells) {
+                if (cell == null) continue
+                val cls = cell.javaClass
+                if (metaCell == null) {
+                    if (metaCls != null) {
+                        if (cls === metaCls) {
+                            metaCell = cell
+                        }
+                    } else if (cls.name == metaClass) {
+                        cachedMetaClass = cls
+                        metaCls = cls
+                        metaCell = cell
+                    }
+                }
+                if (videoCell == null) {
+                    if (videoCls != null) {
+                        if (cls === videoCls) {
+                            videoCell = cell
+                        }
+                    } else if (cls.name == videoClass) {
+                        cachedVideoClass = cls
+                        videoCls = cls
+                        videoCell = cell
+                    }
+                }
+                if (metaCell != null && videoCell != null) break
+            }
+            if (videoCell == null) return
+
+            ensureVideoFields(videoCell.javaClass)
+            val urlField = videoUrlField ?: return
+            val origUrl = urlField.get(videoCell) as? String
+            if (origUrl != null && (origUrl as java.lang.String).startsWith(RedgifsParser.SENTINEL_PREFIX)) {
+                return
+            }
+
+            var domain: String? = null
+            var path: String? = null
+            if (metaCell != null) {
+                ensureMetadataLinkFields(metaCell.javaClass)
+                domain = metadataDomainField?.get(metaCell) as? String
+                path = metadataPathField?.get(metaCell) as? String
+            }
+
+            val isRedgifs = RedgifsParser.isRedgifsDomain(domain) || RedgifsParser.isRedgifsDomain(origUrl)
+            if (!isRedgifs) return
+
+            val slug = RedgifsParser.extractSlugFromPathOrUrl(path)
+                ?: RedgifsParser.extractSlugFromPathOrUrl(origUrl)
+                ?: return
+
+            val origType = videoTypeField?.get(videoCell)
+            val origIsGif = try {
+                videoIsGifField?.getBoolean(videoCell)
+            } catch (_: Throwable) {
+                null
+            }
+            val origMp4 = videoMp4DetailsField?.get(videoCell)
+            val origSynth = videoMediaSynthesisField?.get(videoCell)
+
+            RedgifsResolver.registerAndPrefetch(slug, origUrl)
+            urlField.set(videoCell, RedgifsParser.buildSentinelUrl(slug))
+            videoIsGifField?.setBoolean(videoCell, false)
+            videoMp4DetailsField?.set(videoCell, null)
+            videoMediaSynthesisField?.set(videoCell, null)
+            val mp4Enum = videoTypeMp4Enum
+            if (mp4Enum != null) {
+                videoTypeField?.set(videoCell, mp4Enum)
+            }
+            Log.i(
+                TAG,
+                "redgifs audio armed: " + slug +
+                    " type=" + origType +
+                    " isGif=" + origIsGif +
+                    " hasMp4=" + (origMp4 != null) +
+                    " hasSynth=" + (origSynth != null)
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "redgifs arm failed", t)
+        }
+    }
+
+    private fun ensureMetadataLinkFields(cls: Class<*>) {
+        if (metadataLinkFieldsChecked.get()) return
+        try {
+            val dName = HostSymbols.METADATA_DOMAIN_FIELD
+            val pName = HostSymbols.METADATA_PATH_FIELD
+            if ((dName as java.lang.String).length > 0) {
+                val df = cls.getDeclaredField(dName)
+                df.isAccessible = true
+                metadataDomainField = df
+            }
+            if ((pName as java.lang.String).length > 0) {
+                val pf = cls.getDeclaredField(pName)
+                pf.isAccessible = true
+                metadataPathField = pf
+            }
+        } catch (_: Throwable) {
+        }
+        metadataLinkFieldsChecked.set(true)
+    }
+
+    private fun ensureVideoFields(cls: Class<*>) {
+        if (videoFieldsChecked.get()) return
+        try {
+            val uf = cls.getDeclaredField(HostSymbols.VIDEO_URL_FIELD)
+            uf.isAccessible = true
+            videoUrlField = uf
+
+            val gf = cls.getDeclaredField(HostSymbols.VIDEO_IS_GIF_FIELD)
+            gf.isAccessible = true
+            videoIsGifField = gf
+
+            val mf = cls.getDeclaredField(HostSymbols.VIDEO_MP4_DETAILS_FIELD)
+            mf.isAccessible = true
+            videoMp4DetailsField = mf
+
+            val sf = cls.getDeclaredField(HostSymbols.VIDEO_MEDIA_SYNTHESIS_FIELD)
+            sf.isAccessible = true
+            videoMediaSynthesisField = sf
+
+            val tf = cls.getDeclaredField(HostSymbols.VIDEO_TYPE_FIELD)
+            tf.isAccessible = true
+            videoTypeField = tf
+            val constants = tf.type.enumConstants
+            if (constants != null) {
+                var i = 0
+                while (i < constants.size) {
+                    val c = constants[i]
+                    if (c is Enum<*> && c.name == "MP4") {
+                        videoTypeMp4Enum = c
+                        break
+                    }
+                    i++
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        videoFieldsChecked.set(true)
+    }
+
+    @JvmStatic
+    fun rewriteVideoDataSpec(dataSpec: Any?): Any? {
+        if (dataSpec != null && cronetHookLogged.compareAndSet(false, true)) {
+            Log.i(TAG, "video datasource hook active")
+        }
+        if (dataSpec == null || !RomadditPrefs.cachedRedgifsAudio) return dataSpec
+        if (!RedgifsResolver.hasArmedSlugs()) return dataSpec
+        return try {
+            val dsClass = dataSpec.javaClass
+            ensureDataSpecReflection(dsClass)
+            val uriField = dataSpecUriField ?: return dataSpec
+            val uri = uriField.get(dataSpec) as? Uri ?: return dataSpec
+            val uriStr = uri.toString()
+            if (!(uriStr as java.lang.String).startsWith(RedgifsParser.SENTINEL_PREFIX)) {
+                return dataSpec
+            }
+            val slug = RedgifsParser.extractSlugFromSentinel(uriStr) ?: return dataSpec
+            val resolved = RedgifsResolver.resolveBlocking(slug, 4500L)
+            val targetUrl: String?
+            val addHeaders: Boolean
+            if (resolved != null) {
+                targetUrl = resolved
+                addHeaders = true
+                redgifsAudioResolvedCount.incrementAndGet()
+                Log.i(TAG, "redgifs audio resolved: " + slug)
+            } else {
+                targetUrl = RedgifsResolver.getFallbackUrl(slug)
+                addHeaders = false
+                Log.w(TAG, "redgifs audio fallback: " + slug)
+            }
+            if (targetUrl == null) return dataSpec
+
+            val buildUpon = dataSpecBuildUponMethod ?: return dataSpec
+            val builder = buildUpon.invoke(dataSpec) ?: return dataSpec
+            val bUri = builderUriField ?: return dataSpec
+            val bBuild = builderBuildMethod ?: return dataSpec
+            bUri.set(builder, Uri.parse(targetUrl))
+
+            if (addHeaders) {
+                val bHeaders = builderHeadersField
+                if (bHeaders != null) {
+                    val existing = bHeaders.get(builder) as? Map<*, *>
+                    val nextHeaders = HashMap<String, String>(if (existing != null) existing.size + 2 else 2)
+                    if (existing != null) {
+                        val it = existing.entries.iterator()
+                        while (it.hasNext()) {
+                            val entry = it.next()
+                            val k = entry.key
+                            val v = entry.value
+                            if (k is String && v is String) {
+                                nextHeaders[k] = v
+                            }
+                        }
+                    }
+                    nextHeaders["Referer"] = "https://www.redgifs.com/"
+                    nextHeaders["Origin"] = "https://www.redgifs.com"
+                    bHeaders.set(builder, nextHeaders)
+                }
+            }
+            bBuild.invoke(builder) ?: dataSpec
+        } catch (t: Throwable) {
+            Log.w(TAG, "rewriteVideoDataSpec failed", t)
+            dataSpec
+        }
+    }
+
+    private fun ensureDataSpecReflection(dsClass: Class<*>) {
+        if (dataSpecReflectionChecked.get()) return
+        try {
+            val fields = dsClass.declaredFields
+            var i = 0
+            while (i < fields.size) {
+                val f = fields[i]
+                if (!java.lang.reflect.Modifier.isStatic(f.modifiers) && f.type == Uri::class.java) {
+                    f.isAccessible = true
+                    dataSpecUriField = f
+                    break
+                }
+                i++
+            }
+            val methods = dsClass.declaredMethods
+            var mIdx = 0
+            while (mIdx < methods.size) {
+                val m = methods[mIdx]
+                if (!java.lang.reflect.Modifier.isStatic(m.modifiers) &&
+                    m.parameterTypes.isEmpty() &&
+                    m.returnType != Void.TYPE &&
+                    m.returnType != String::class.java &&
+                    !m.returnType.isPrimitive &&
+                    m.returnType != dsClass
+                ) {
+                    val retFields = m.returnType.declaredFields
+                    var hasUri = false
+                    var hasMap = false
+                    var k = 0
+                    while (k < retFields.size) {
+                        val rf = retFields[k]
+                        if (rf.type == Uri::class.java) hasUri = true
+                        if (Map::class.java.isAssignableFrom(rf.type)) hasMap = true
+                        k++
+                    }
+                    if (hasUri && hasMap) {
+                        m.isAccessible = true
+                        dataSpecBuildUponMethod = m
+                        val bClass = m.returnType
+                        var j = 0
+                        while (j < retFields.size) {
+                            val rf = retFields[j]
+                            if (!java.lang.reflect.Modifier.isStatic(rf.modifiers)) {
+                                if (rf.type == Uri::class.java && builderUriField == null) {
+                                    rf.isAccessible = true
+                                    builderUriField = rf
+                                } else if (Map::class.java.isAssignableFrom(rf.type) && builderHeadersField == null) {
+                                    rf.isAccessible = true
+                                    builderHeadersField = rf
+                                }
+                            }
+                            j++
+                        }
+                        val bMethods = bClass.declaredMethods
+                        var bm = 0
+                        while (bm < bMethods.size) {
+                            val candidate = bMethods[bm]
+                            if (!java.lang.reflect.Modifier.isStatic(candidate.modifiers) &&
+                                candidate.parameterTypes.isEmpty() &&
+                                candidate.returnType == dsClass
+                            ) {
+                                candidate.isAccessible = true
+                                builderBuildMethod = candidate
+                                break
+                            }
+                            bm++
+                        }
+                        break
+                    }
+                }
+                mIdx++
+            }
+        } catch (_: Throwable) {
+        }
+        dataSpecReflectionChecked.set(true)
     }
 
     private fun extractCells(item: Any): Iterable<Any?>? {
@@ -284,6 +703,32 @@ object RomadditRuntime {
                 noCellMethodClasses[cls] = true
             }
             return null
+        }
+    }
+
+    private fun isRecommendedMetadataCell(cell: Any): Boolean {
+        return try {
+            val rawClass = HostSymbols.METADATA_CELL_CLASS
+            if ((rawClass as java.lang.String).length == 0) return false
+            if (cell.javaClass.name != rawClass) return false
+            var field = metadataRecommendedField
+            if (!metadataRecommendedFieldChecked.get()) {
+                val rawField = HostSymbols.METADATA_IS_RECOMMENDED_FIELD
+                val fieldName = if ((rawField as java.lang.String).length > 0) rawField else "y"
+                try {
+                    val f = cell.javaClass.getDeclaredField(fieldName)
+                    f.isAccessible = true
+                    metadataRecommendedField = f
+                    field = f
+                } catch (_: Throwable) {
+                    metadataRecommendedField = null
+                    field = null
+                }
+                metadataRecommendedFieldChecked.set(true)
+            }
+            field != null && field.getBoolean(cell)
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -550,5 +995,6 @@ object RomadditRuntime {
         "Session: ads=${adsBlockedCount.get()}, rec=${recommendedHiddenCount.get()}, " +
             "clutter=${clutterHiddenCount.get()}, telemetry=${telemetryBlockedCount.get()}, " +
             "watermarks=${watermarkStrippedCount.get()}, links=${shareLinksCleanedCount.get()}, " +
-            "attestation=${playIntegrityBypassedCount.get()}, browserLogin=${scriptLoginCount.get()}"
+            "attestation=${playIntegrityBypassedCount.get()}, browserLogin=${scriptLoginCount.get()}, " +
+            "redgifsAudio=${redgifsAudioResolvedCount.get()}, fpsThrottle=${videoRefreshThrottleBlockedCount.get()}"
 }

@@ -64,4 +64,15 @@ class TelemetryUrlFilterTest {
         assertFalse(TelemetryUrlFilter.isTelemetryUrl(""))
         assertFalse(TelemetryUrlFilter.isTelemetryUrl("not-a-url"))
     }
+
+    @Test
+    fun cachesHostDecisionsConsistentlyAcrossRepeatedCalls() {
+        repeat(3) {
+            assertFalse(TelemetryUrlFilter.isTelemetryHostAndPath("gql.reddit.com", "/api/v1/event"))
+            assertTrue(TelemetryUrlFilter.isTelemetryHostAndPath("events.redditmedia.com", "/anything"))
+            assertTrue(TelemetryUrlFilter.isTelemetryHostAndPath("www.reddit.com", "/api/v1/event"))
+            assertFalse(TelemetryUrlFilter.isTelemetryHostAndPath("www.reddit.com", "/r/android/"))
+            assertFalse(TelemetryUrlFilter.isTelemetryHostAndPath("example.org", "/api/v1/event"))
+        }
+    }
 }

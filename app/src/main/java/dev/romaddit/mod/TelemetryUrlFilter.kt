@@ -3,6 +3,7 @@ package dev.romaddit.mod
 import java.util.Arrays
 import java.util.HashSet
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Pure-JVM matcher for Reddit EventKit, ad pixel, and third-party analytics endpoints.
@@ -10,6 +11,13 @@ import java.util.Locale
  * Uses only java.* APIs so injected bytecode never depends on host R8-shrunk kotlin-stdlib.
  */
 object TelemetryUrlFilter {
+    private const val HOST_ALLOW = 1
+    private const val HOST_BLOCK = 2
+    private const val HOST_REDDIT_CHECK_PATH = 3
+    private const val MAX_HOST_CACHE = 256
+
+    private val hostCache = ConcurrentHashMap<String, Int>(64)
+
     private val ALLOWLIST_HOSTS: Set<String> = HashSet(
         Arrays.asList(
             "gql.reddit.com",
@@ -108,29 +116,42 @@ object TelemetryUrlFilter {
     }
 
     fun isTelemetryHostAndPath(host: String, path: String): Boolean {
+        if (host.isEmpty()) return false
+        var decision = hostCache[host]
+        if (decision == null) {
+            decision = classifyHost(host)
+            if (hostCache.size < MAX_HOST_CACHE) {
+                hostCache[host] = decision
+            }
+        }
+        if (decision == HOST_ALLOW) return false
+        if (decision == HOST_BLOCK) return true
+        val normalizedPath = if (path.isEmpty()) "/" else normalizeLower(path)
+        val jPath = normalizedPath as java.lang.String
+        var j = 0
+        while (j < BLOCKED_REDDIT_PATHS.size) {
+            if (jPath.startsWith(BLOCKED_REDDIT_PATHS[j])) return true
+            j++
+        }
+        return false
+    }
+
+    private fun classifyHost(host: String): Int {
         val normalizedHost = normalizeLower(host)
-        if (normalizedHost.isEmpty()) return false
-        if (ALLOWLIST_HOSTS.contains(normalizedHost)) return false
-        if (BLOCKED_EXACT_HOSTS.contains(normalizedHost) || BLOCKED_ROOT_HOSTS.contains(normalizedHost)) return true
+        if (normalizedHost.isEmpty()) return HOST_ALLOW
+        if (ALLOWLIST_HOSTS.contains(normalizedHost)) return HOST_ALLOW
+        if (BLOCKED_EXACT_HOSTS.contains(normalizedHost) || BLOCKED_ROOT_HOSTS.contains(normalizedHost)) {
+            return HOST_BLOCK
+        }
         val jHost = normalizedHost as java.lang.String
         var i = 0
         while (i < BLOCKED_HOST_SUFFIXES.size) {
-            if (jHost.endsWith(BLOCKED_HOST_SUFFIXES[i])) return true
+            if (jHost.endsWith(BLOCKED_HOST_SUFFIXES[i])) return HOST_BLOCK
             i++
         }
-
         val isRedditHost = normalizedHost == "reddit.com" || jHost.endsWith(".reddit.com") ||
             normalizedHost == "redditmedia.com" || jHost.endsWith(".redditmedia.com")
-        if (isRedditHost) {
-            val normalizedPath = if (path.isEmpty()) "/" else normalizeLower(path)
-            val jPath = normalizedPath as java.lang.String
-            var j = 0
-            while (j < BLOCKED_REDDIT_PATHS.size) {
-                if (jPath.startsWith(BLOCKED_REDDIT_PATHS[j])) return true
-                j++
-            }
-        }
-        return false
+        return if (isRedditHost) HOST_REDDIT_CHECK_PATH else HOST_ALLOW
     }
 
     private fun normalizeLower(value: String): String {

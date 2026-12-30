@@ -24,6 +24,16 @@ data class HostSymbolsResolved(
     val recommendationCellClass: String,
     val surveyCellClass: String,
     val postCellsMethod: String,
+    val metadataCellClass: String,
+    val metadataIsRecommendedField: String,
+    val metadataDomainField: String,
+    val metadataPathField: String,
+    val videoElementClass: String,
+    val videoUrlField: String,
+    val videoIsGifField: String,
+    val videoTypeField: String,
+    val videoMp4DetailsField: String,
+    val videoMediaSynthesisField: String,
     val commentAdErrorType: String,
     val commentAdWrapperType: String
 )
@@ -43,6 +53,16 @@ object HostSymbolResolver {
         "Lcom/reddit/feeds/impl/data/mapper/gql/cells/RichTextRecommendationContextCellDataMapper\$2;"
     private const val SURVEY_MAPPER_2 =
         "Lcom/reddit/feeds/impl/data/mapper/gql/cells/FeedSurveyCellDataMapper\$2;"
+    private const val METADATA_MAPPER_2 =
+        "Lcom/reddit/feeds/impl/data/mapper/gql/cells/MetadataCellDataMapper\$2;"
+    private const val IS_RECOMMENDED_MARKER = ", isRecommended="
+    private const val MEDIA_DOMAIN_MARKER = ", mediaDomain="
+    private const val VIDEO_ELEMENT_TOSTRING_PREFIX = "VideoElement(linkId="
+    private const val VIDEO_DEFAULT_URL_MARKER = ", defaultUrl="
+    private const val VIDEO_IS_GIF_MARKER = ", isGif="
+    private const val VIDEO_MP4_DETAILS_MARKER = ", mp4VideoDetails="
+    private const val VIDEO_MEDIA_SYNTHESIS_MARKER = ", mediaSynthesis="
+    private const val VIDEO_TYPE_ENUM_DESC = "Lcom/reddit/feeds/model/VideoElement\$Type;"
     private const val NO_AD_RESULT_STRING = "No ad result available"
 
     fun resolve(hostApk: File, report: ResolutionReport): HostSymbolsResolved {
@@ -57,6 +77,7 @@ object HostSymbolResolver {
         var promotedCellDesc: String? = null
         var recCellDesc: String? = null
         var surveyCellDesc: String? = null
+        var metadataCellDesc: String? = null
 
         val interestingConts = setOf(
             AD_POST_FILTER_CONT,
@@ -64,11 +85,13 @@ object HostSymbolResolver {
             PROMOTED_MAPPER_2,
             REC_CONTEXT_MAPPER_2,
             SURVEY_MAPPER_2,
+            METADATA_MAPPER_2,
             commentAdDesc
         )
 
         val ownerClasses = HashMap<String, ClassDef>()
         var commentAdClassDef: ClassDef? = null
+        var videoElementDef: ClassDef? = null
 
         // Pass 1: find coroutine/mapper classes and comment ad repository.
         ZipFile(hostApk).use { zf ->
@@ -79,6 +102,9 @@ object HostSymbolResolver {
                 val raw = zf.getInputStream(entry).use { it.readBytes() }
                 val dex = DexBackedDexFile.fromInputStream(null, BufferedInputStream(raw.inputStream()))
                 for (cls in dex.classes) {
+                    if (videoElementDef == null && isVideoElementClass(cls)) {
+                        videoElementDef = cls
+                    }
                     if (cls.type !in interestingConts) continue
                     when (cls.type) {
                         AD_POST_FILTER_CONT -> {
@@ -90,6 +116,7 @@ object HostSymbolResolver {
                         PROMOTED_MAPPER_2 -> promotedCellDesc = extractMapperReturnType(cls)
                         REC_CONTEXT_MAPPER_2 -> recCellDesc = extractMapperReturnType(cls)
                         SURVEY_MAPPER_2 -> surveyCellDesc = extractMapperReturnType(cls)
+                        METADATA_MAPPER_2 -> metadataCellDesc = extractMapperReturnType(cls)
                     }
                     if (cls.type == commentAdDesc) {
                         commentAdClassDef = cls
@@ -102,8 +129,11 @@ object HostSymbolResolver {
             ?: throw IllegalStateException("Could not resolve this\$0 from $AD_POST_FILTER_CONT")
         val devvitDesc = devvitFilterOwner
             ?: throw IllegalStateException("Could not resolve this\$0 from $DEVVIT_FILTER_CONT")
+        val resolvedMetadataCellDesc = metadataCellDesc
+            ?: throw IllegalStateException("Could not resolve metadata cell from $METADATA_MAPPER_2")
 
-        // Pass 2: inspect AdPostFilter and DevvitPostFilter owner classes.
+        // Pass 2: inspect AdPostFilter, DevvitPostFilter, and metadata cell classes.
+        var metadataCellDef: ClassDef? = null
         ZipFile(hostApk).use { zf ->
             val dexEntries = zf.entries().asSequence()
                 .filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
@@ -115,6 +145,9 @@ object HostSymbolResolver {
                     if (cls.type == adFilterDesc || cls.type == devvitDesc) {
                         ownerClasses[cls.type] = cls
                     }
+                    if (cls.type == resolvedMetadataCellDesc) {
+                        metadataCellDef = cls
+                    }
                 }
             }
         }
@@ -123,6 +156,23 @@ object HostSymbolResolver {
             ?: throw IllegalStateException("Could not resolve AdPost element class from $adFilterDesc")
         val postCellsMethod = ownerClasses[devvitDesc]?.let { extractPostCellsMethod(it) }
             ?: throw IllegalStateException("Could not resolve post cells method from $devvitDesc")
+        val metadataIsRecField = metadataCellDef?.let { extractMetadataIsRecommendedField(it) }
+            ?: throw IllegalStateException("Could not resolve isRecommended field from $resolvedMetadataCellDesc")
+        val (metadataDomainField, metadataPathField) = metadataCellDef?.let {
+            extractMetadataDomainAndPathFields(it)
+        } ?: throw IllegalStateException("Could not resolve mediaDomain/mediaPath fields from $resolvedMetadataCellDesc")
+        val resolvedVideoElementDef = videoElementDef
+            ?: throw IllegalStateException("Could not resolve VideoElement class")
+        val videoUrlField = extractStringFieldAfterMarker(resolvedVideoElementDef, VIDEO_DEFAULT_URL_MARKER)
+            ?: throw IllegalStateException("Could not resolve defaultUrl field from ${resolvedVideoElementDef.type}")
+        val videoIsGifField = extractBooleanFieldAfterMarker(resolvedVideoElementDef, VIDEO_IS_GIF_MARKER)
+            ?: throw IllegalStateException("Could not resolve isGif field from ${resolvedVideoElementDef.type}")
+        val videoMp4DetailsField = extractObjectFieldAfterMarker(resolvedVideoElementDef, VIDEO_MP4_DETAILS_MARKER)
+            ?: throw IllegalStateException("Could not resolve mp4VideoDetails field from ${resolvedVideoElementDef.type}")
+        val videoMediaSynthesisField = extractObjectFieldAfterMarker(resolvedVideoElementDef, VIDEO_MEDIA_SYNTHESIS_MARKER)
+            ?: throw IllegalStateException("Could not resolve mediaSynthesis field from ${resolvedVideoElementDef.type}")
+        val videoTypeField = resolvedVideoElementDef.instanceFields.singleOrNull { it.type == VIDEO_TYPE_ENUM_DESC }?.name
+            ?: throw IllegalStateException("Could not resolve VideoElement.type field from ${resolvedVideoElementDef.type}")
         val (errorType, wrapperType) = commentAdClassDef?.let {
             extractCommentAdErrorPair(it, commentAdMethod)
         } ?: throw IllegalStateException("Could not resolve comment-ad error wrapper from $commentAdDesc")
@@ -139,6 +189,16 @@ object HostSymbolResolver {
                 surveyCellDesc ?: throw IllegalStateException("Could not resolve survey cell from $SURVEY_MAPPER_2")
             ),
             postCellsMethod = postCellsMethod,
+            metadataCellClass = descriptorToDotName(resolvedMetadataCellDesc),
+            metadataIsRecommendedField = metadataIsRecField,
+            metadataDomainField = metadataDomainField,
+            metadataPathField = metadataPathField,
+            videoElementClass = descriptorToDotName(resolvedVideoElementDef.type),
+            videoUrlField = videoUrlField,
+            videoIsGifField = videoIsGifField,
+            videoTypeField = videoTypeField,
+            videoMp4DetailsField = videoMp4DetailsField,
+            videoMediaSynthesisField = videoMediaSynthesisField,
             commentAdErrorType = errorType,
             commentAdWrapperType = wrapperType
         )
@@ -180,6 +240,101 @@ object HostSymbolResolver {
                     if (ref.returnType == "V" || ref.returnType == "Z" || ref.returnType == "Ljava/lang/String;") continue
                     // First zero-arg non-JDK call returning a collection-like object on the post container is cells().
                     return ref.name
+                }
+            }
+        }
+        return null
+    }
+
+    private fun extractMetadataIsRecommendedField(cls: ClassDef): String? =
+        extractBooleanFieldAfterMarker(cls, IS_RECOMMENDED_MARKER)
+
+    private fun isVideoElementClass(cls: ClassDef): Boolean {
+        if (cls.instanceFields.none { it.type == VIDEO_TYPE_ENUM_DESC }) return false
+        val toStringMethod = cls.virtualMethods.firstOrNull {
+            it.name == "toString" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
+        } ?: return false
+        val impl = toStringMethod.implementation ?: return false
+        var hasPrefix = false
+        var hasDefaultUrl = false
+        var hasIsGif = false
+        var hasMp4Details = false
+        for (insn in impl.instructions) {
+            if (insn is ReferenceInstruction && insn.reference is StringReference) {
+                when ((insn.reference as StringReference).string) {
+                    VIDEO_ELEMENT_TOSTRING_PREFIX -> hasPrefix = true
+                    VIDEO_DEFAULT_URL_MARKER -> hasDefaultUrl = true
+                    VIDEO_IS_GIF_MARKER -> hasIsGif = true
+                    VIDEO_MP4_DETAILS_MARKER -> hasMp4Details = true
+                }
+            }
+        }
+        return hasPrefix && hasDefaultUrl && hasIsGif && hasMp4Details
+    }
+
+    private fun extractMetadataDomainAndPathFields(cls: ClassDef): Pair<String, String>? {
+        val toStringMethod = cls.virtualMethods.firstOrNull {
+            it.name == "toString" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
+        } ?: return null
+        val impl = toStringMethod.implementation ?: return null
+        val insns = impl.instructions.toList()
+        for (i in insns.indices) {
+            val insn = insns[i]
+            if (insn is ReferenceInstruction && insn.reference is StringReference &&
+                (insn.reference as StringReference).string == MEDIA_DOMAIN_MARKER
+            ) {
+                val found = ArrayList<String>(2)
+                val end = minOf(insns.size, i + 16)
+                for (j in i + 1 until end) {
+                    val next = insns[j]
+                    if (next.opcode == Opcode.IGET_OBJECT && next is ReferenceInstruction) {
+                        val fieldRef = next.reference as? FieldReference ?: continue
+                        if (fieldRef.definingClass == cls.type && fieldRef.type == "Ljava/lang/String;") {
+                            found.add(fieldRef.name)
+                            if (found.size == 2) return found[0] to found[1]
+                        }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun extractBooleanFieldAfterMarker(cls: ClassDef, marker: String): String? =
+        extractFieldAfterMarker(cls, marker, Opcode.IGET_BOOLEAN, "Z")
+
+    private fun extractStringFieldAfterMarker(cls: ClassDef, marker: String): String? =
+        extractFieldAfterMarker(cls, marker, Opcode.IGET_OBJECT, "Ljava/lang/String;")
+
+    private fun extractObjectFieldAfterMarker(cls: ClassDef, marker: String): String? =
+        extractFieldAfterMarker(cls, marker, Opcode.IGET_OBJECT, null)
+
+    private fun extractFieldAfterMarker(
+        cls: ClassDef,
+        marker: String,
+        opcode: Opcode,
+        requiredType: String?
+    ): String? {
+        val toStringMethod = cls.virtualMethods.firstOrNull {
+            it.name == "toString" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
+        } ?: return null
+        val impl = toStringMethod.implementation ?: return null
+        val insns = impl.instructions.toList()
+        for (i in insns.indices) {
+            val insn = insns[i]
+            if (insn is ReferenceInstruction && insn.reference is StringReference) {
+                if ((insn.reference as StringReference).string != marker) continue
+                val end = minOf(insns.size, i + 16)
+                for (j in i + 1 until end) {
+                    val next = insns[j]
+                    if (next.opcode == opcode && next is ReferenceInstruction) {
+                        val fieldRef = next.reference as? FieldReference ?: continue
+                        if (fieldRef.definingClass == cls.type &&
+                            (requiredType == null || fieldRef.type == requiredType)
+                        ) {
+                            return fieldRef.name
+                        }
+                    }
                 }
             }
         }
@@ -234,7 +389,17 @@ object HostSymbolResolver {
             "PROMOTED_CELL_CLASS" to symbols.promotedCellClass,
             "RECOMMENDATION_CELL_CLASS" to symbols.recommendationCellClass,
             "SURVEY_CELL_CLASS" to symbols.surveyCellClass,
-            "POST_CELLS_METHOD" to symbols.postCellsMethod
+            "POST_CELLS_METHOD" to symbols.postCellsMethod,
+            "METADATA_CELL_CLASS" to symbols.metadataCellClass,
+            "METADATA_IS_RECOMMENDED_FIELD" to symbols.metadataIsRecommendedField,
+            "METADATA_DOMAIN_FIELD" to symbols.metadataDomainField,
+            "METADATA_PATH_FIELD" to symbols.metadataPathField,
+            "VIDEO_ELEMENT_CLASS" to symbols.videoElementClass,
+            "VIDEO_URL_FIELD" to symbols.videoUrlField,
+            "VIDEO_IS_GIF_FIELD" to symbols.videoIsGifField,
+            "VIDEO_TYPE_FIELD" to symbols.videoTypeField,
+            "VIDEO_MP4_DETAILS_FIELD" to symbols.videoMp4DetailsField,
+            "VIDEO_MEDIA_SYNTHESIS_FIELD" to symbols.videoMediaSynthesisField
         )
         val b = MethodImplementationBuilder(1)
         for ((fieldName, value) in values) {

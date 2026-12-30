@@ -17,6 +17,8 @@ object RomadditPrefs {
     const val KEY_CLEAN_SHARE_LINKS = "clean_share_links"
     const val KEY_EMAIL_ONLY_AUTH = "email_only_auth"
     const val KEY_BYPASS_PLAY_INTEGRITY = "bypass_play_integrity"
+    const val KEY_REDGIFS_AUDIO = "redgifs_audio"
+    const val KEY_HIGH_REFRESH_RATE = "high_refresh_rate"
     const val KEY_BROWSER_LOGIN_URL = "browser_login_url"
     const val DEFAULT_BROWSER_LOGIN_URL = "https://www.reddit.com/login/"
 
@@ -77,6 +79,18 @@ object RomadditPrefs {
                 title = "Browser Login",
                 summary = "Sign in on Reddit's own web login page and use the resulting session",
                 defaultValue = true
+            ),
+            ToggleSpec(
+                key = KEY_REDGIFS_AUDIO,
+                title = "Redgifs Audio",
+                summary = "Play Redgifs videos with native sound via Redgifs API",
+                defaultValue = true
+            ),
+            ToggleSpec(
+                key = KEY_HIGH_REFRESH_RATE,
+                title = "120+ Hz Refresh Rate",
+                summary = "Request max display refresh rate and stop feed videos from dropping to 60 Hz",
+                defaultValue = true
             )
         )
     )
@@ -89,6 +103,8 @@ object RomadditPrefs {
     @JvmField @Volatile var cachedCleanShareLinks: Boolean = true
     @JvmField @Volatile var cachedEmailOnlyAuth: Boolean = true
     @JvmField @Volatile var cachedBypassPlayIntegrity: Boolean = true
+    @JvmField @Volatile var cachedRedgifsAudio: Boolean = true
+    @JvmField @Volatile var cachedHighRefreshRate: Boolean = true
     @JvmField @Volatile var browserLoginUrl: String = DEFAULT_BROWSER_LOGIN_URL
 
     @Volatile
@@ -125,6 +141,8 @@ object RomadditPrefs {
             KEY_CLEAN_SHARE_LINKS -> cachedCleanShareLinks
             KEY_EMAIL_ONLY_AUTH -> cachedEmailOnlyAuth
             KEY_BYPASS_PLAY_INTEGRITY -> cachedBypassPlayIntegrity
+            KEY_REDGIFS_AUDIO -> cachedRedgifsAudio
+            KEY_HIGH_REFRESH_RATE -> cachedHighRefreshRate
             else -> defaultValue
         }
     }
@@ -144,6 +162,8 @@ object RomadditPrefs {
         cachedCleanShareLinks = sp.getBoolean(KEY_CLEAN_SHARE_LINKS, true)
         cachedEmailOnlyAuth = sp.getBoolean(KEY_EMAIL_ONLY_AUTH, true)
         cachedBypassPlayIntegrity = sp.getBoolean(KEY_BYPASS_PLAY_INTEGRITY, true)
+        cachedRedgifsAudio = sp.getBoolean(KEY_REDGIFS_AUDIO, true)
+        cachedHighRefreshRate = sp.getBoolean(KEY_HIGH_REFRESH_RATE, true)
         browserLoginUrl = sp.getString(KEY_BROWSER_LOGIN_URL, DEFAULT_BROWSER_LOGIN_URL)
             ?: DEFAULT_BROWSER_LOGIN_URL
     }
@@ -158,6 +178,8 @@ object RomadditPrefs {
             KEY_CLEAN_SHARE_LINKS -> cachedCleanShareLinks = value
             KEY_EMAIL_ONLY_AUTH -> cachedEmailOnlyAuth = value
             KEY_BYPASS_PLAY_INTEGRITY -> cachedBypassPlayIntegrity = value
+            KEY_REDGIFS_AUDIO -> cachedRedgifsAudio = value
+            KEY_HIGH_REFRESH_RATE -> cachedHighRefreshRate = value
         }
     }
 }

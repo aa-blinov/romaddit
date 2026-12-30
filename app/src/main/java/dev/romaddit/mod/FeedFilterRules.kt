@@ -1,10 +1,23 @@
 package dev.romaddit.mod
 
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * Pure-JVM classification and filtering rules for Reddit feed elements and their nested cells.
  * Class-name constants correspond to Reddit 2026.49.0 (versionCode 2649050) observed via REA.
  */
 object FeedFilterRules {
+    private const val MASK_AD = 1
+    private const val MASK_RECOMMENDED = 2
+    private const val MASK_CLUTTER = 4
+    private const val MAX_CLASS_CACHE = 512
+
+    private val classMaskCache = ConcurrentHashMap<Class<*>, Int>(128)
+
+    interface KeptItemListener {
+        fun onKept(item: Any, cells: Iterable<Any?>?)
+    }
+
     data class FilterResult(
         val elements: List<Any?>,
         val adsRemoved: Int,
@@ -47,7 +60,8 @@ object FeedFilterRules {
 
     fun isRecommendationCellClassName(className: String): Boolean {
         if (className == HostSymbols.RECOMMENDATION_CELL_CLASS) return true
-        return (className as java.lang.String).contains("RecommendationContext")
+        val jName = className as java.lang.String
+        return jName.contains("RecommendationContext") || jName.contains("CommunityRecommendation")
     }
 
     fun isClutterElementClassName(className: String): Boolean {
@@ -66,12 +80,28 @@ object FeedFilterRules {
         return false
     }
 
+    private fun classifyClass(cls: Class<*>): Int {
+        val cached = classMaskCache[cls]
+        if (cached != null) return cached
+        val name = cls.name
+        var mask = 0
+        if (isAdElementClassName(name)) mask = mask or MASK_AD
+        if (isRecommendationCellClassName(name)) mask = mask or MASK_RECOMMENDED
+        if (isClutterElementClassName(name)) mask = mask or MASK_CLUTTER
+        if (classMaskCache.size < MAX_CLASS_CACHE) {
+            classMaskCache[cls] = mask
+        }
+        return mask
+    }
+
     fun filterElements(
         elements: List<Any?>,
         removeAds: Boolean,
         hideRecommended: Boolean,
         hideClutter: Boolean,
-        cellsExtractor: (Any) -> Iterable<Any?>?
+        cellsExtractor: (Any) -> Iterable<Any?>?,
+        recommendedCellChecker: ((Any) -> Boolean)? = null,
+        keptItemListener: KeptItemListener? = null
     ): FilterResult {
         val sz = elements.size
         if (sz == 0 || (!removeAds && !hideRecommended && !hideClutter)) {
@@ -81,35 +111,42 @@ object FeedFilterRules {
         var adsRemoved = 0
         var recommendedRemoved = 0
         var clutterRemoved = 0
+        var firstRecommendedItem: Any? = null
+        var firstRecommendedCells: Iterable<Any?>? = null
+        var hasFirstRecommended = false
         var out: ArrayList<Any?>? = null
 
         var i = 0
         while (i < sz) {
             val item = elements[i]
             var dropReason = 0 // 0=keep, 1=ad, 2=recommended, 3=clutter
+            var itemCells: Iterable<Any?>? = null
             if (item != null) {
-                val clsName = item.javaClass.name
-                if (removeAds && isAdElementClassName(clsName)) {
+                val itemMask = classifyClass(item.javaClass)
+                if (removeAds && (itemMask and MASK_AD) != 0) {
                     dropReason = 1
-                } else if (hideClutter && isClutterElementClassName(clsName)) {
+                } else if (hideClutter && (itemMask and MASK_CLUTTER) != 0) {
                     dropReason = 3
-                } else if (hideRecommended && isRecommendationCellClassName(clsName)) {
+                } else if (hideRecommended && (itemMask and MASK_RECOMMENDED) != 0) {
                     dropReason = 2
                 } else {
                     val cells = cellsExtractor(item)
+                    itemCells = cells
                     if (cells != null) {
                         for (cell in cells) {
                             if (cell == null) continue
-                            val cellName = cell.javaClass.name
-                            if (removeAds && isAdElementClassName(cellName)) {
+                            val cellMask = classifyClass(cell.javaClass)
+                            if (removeAds && (cellMask and MASK_AD) != 0) {
                                 dropReason = 1
                                 break
                             }
-                            if (hideRecommended && isRecommendationCellClassName(cellName)) {
+                            if (hideRecommended && ((cellMask and MASK_RECOMMENDED) != 0 ||
+                                    (recommendedCellChecker != null && recommendedCellChecker(cell)))
+                            ) {
                                 dropReason = 2
                                 break
                             }
-                            if (hideClutter && isClutterElementClassName(cellName)) {
+                            if (hideClutter && (cellMask and MASK_CLUTTER) != 0) {
                                 dropReason = 3
                                 break
                             }
@@ -129,13 +166,33 @@ object FeedFilterRules {
                 }
                 when (dropReason) {
                     1 -> adsRemoved++
-                    2 -> recommendedRemoved++
+                    2 -> {
+                        if (!hasFirstRecommended && item != null) {
+                            firstRecommendedItem = item
+                            firstRecommendedCells = itemCells
+                            hasFirstRecommended = true
+                        }
+                        recommendedRemoved++
+                    }
                     3 -> clutterRemoved++
                 }
-            } else if (out != null) {
-                out.add(item)
+            } else {
+                if (out != null) {
+                    out.add(item)
+                }
+                if (keptItemListener != null && item != null) {
+                    keptItemListener.onKept(item, itemCells)
+                }
             }
             i++
+        }
+
+        if (out != null && out.isEmpty() && hasFirstRecommended && recommendedRemoved > 0) {
+            out.add(firstRecommendedItem)
+            recommendedRemoved--
+            if (keptItemListener != null && firstRecommendedItem != null) {
+                keptItemListener.onKept(firstRecommendedItem, firstRecommendedCells)
+            }
         }
 
         return if (out == null) {

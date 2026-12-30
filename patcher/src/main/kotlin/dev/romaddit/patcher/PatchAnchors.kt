@@ -54,6 +54,10 @@ object PatchAnchors {
     const val EXTERNAL_AUTH_ACTIVITY = "Lcom/reddit/session/ui/external/ExternalAuthActivity;"
     const val PAGED_FEED_DATA = "Ll920;"
     const val HERO_PAGED_FEED_DATA = "Luap;"
+    const val CRONET_DATA_SOURCE = "Ljje;"
+    const val DEFAULT_HTTP_DATA_SOURCE = "Lunf;"
+    const val REDDIT_VIDEO_DATA_SOURCE = "Lwmb0;"
+    const val VIDEO_SURFACE_FRAME_RATE = "Lxg0;"
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
         ClassAnchor(
@@ -460,6 +464,91 @@ object PatchAnchors {
                     ),
                     knownReturnType = "V",
                     isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "cronet_data_source",
+            knownDescriptor = CRONET_DATA_SOURCE,
+            isObfuscated = true,
+            requiredStrings = setOf(
+                "media3.datasource.cronet",
+                "err_cleartext_not_permitted",
+                "Content-Range"
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "cronet_data_source_open",
+                    knownName = "a",
+                    knownParams = listOf("Lo7f;"),
+                    requiredParamTypes = listOf("*"),
+                    knownReturnType = "J",
+                    requiredReturnType = "J",
+                    isStatic = false,
+                    requiredStrings = setOf(
+                        "err_cleartext_not_permitted",
+                        "Content-Range"
+                    )
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "default_http_data_source",
+            knownDescriptor = DEFAULT_HTTP_DATA_SOURCE,
+            isObfuscated = true,
+            requiredStrings = setOf(
+                "Unexpected error while disconnecting",
+                "Content-Range",
+                "Accept-Encoding"
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "default_http_data_source_open",
+                    knownName = "a",
+                    knownParams = listOf("Lo7f;"),
+                    requiredParamTypes = listOf("*"),
+                    knownReturnType = "J",
+                    requiredReturnType = "J",
+                    isStatic = false,
+                    requiredStrings = setOf(
+                        "Content-Range",
+                        "Content-Encoding"
+                    )
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "reddit_video_data_source",
+            knownDescriptor = REDDIT_VIDEO_DATA_SOURCE,
+            isObfuscated = true,
+            requiredFieldCountRange = 2..2,
+            requiredStrings = setOf("x-reddit-ct"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "reddit_video_data_source_open",
+                    knownName = "a",
+                    knownParams = listOf("Lo7f;"),
+                    requiredParamTypes = listOf("*"),
+                    knownReturnType = "J",
+                    requiredReturnType = "J",
+                    isStatic = false,
+                    requiredStrings = setOf("x-reddit-ct")
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "video_surface_frame_rate",
+            knownDescriptor = VIDEO_SURFACE_FRAME_RATE,
+            isObfuscated = true,
+            requiredStrings = setOf("Failed to call Surface.setFrameRate"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "video_surface_set_frame_rate",
+                    knownName = "l",
+                    knownParams = listOf("Landroid/view/Surface;", "F"),
+                    knownReturnType = "V",
+                    isStatic = true,
+                    requiredStrings = setOf("Failed to call Surface.setFrameRate")
                 )
             )
         )

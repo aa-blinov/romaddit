@@ -122,19 +122,21 @@ echo "Resolving structural anchors and host symbols against $HOST_APK..."
 ./gradlew :patcher:run --args="--resolve-anchors $HOST_APK" --console=plain
 
 echo "Patching host APK..."
-rm -f "$UNSIGNED_APK" "$ALIGNED_APK" "$SIGNED_APK" "${SIGNED_APK}.sha256" "${SIGNED_APK}.idsig"
+rm -f "$UNSIGNED_APK" "$ALIGNED_APK" "$SIGNED_APK" out/*.dm "${SIGNED_APK}.sha256" "${SIGNED_APK}.idsig"
 ./gradlew :patcher:run --args="$HOST_APK $MODULE_APK $UNSIGNED_APK" --console=plain
 
 echo "Aligning APK to 16 KiB page boundaries..."
 "$ZIPALIGN" -f -P 16 4 "$UNSIGNED_APK" "$ALIGNED_APK"
 
-echo "Signing APK..."
+echo "Signing APK (v2 + v3)..."
 "$APKSIGNER" sign \
   --ks "$KEYSTORE_PATH" \
   --ks-type PKCS12 \
   --ks-key-alias "$KEY_ALIAS" \
   --ks-pass "pass:$STORE_PASS" \
   --key-pass "pass:$STORE_PASS" \
+  --v2-signing-enabled true \
+  --v3-signing-enabled true \
   --out "$SIGNED_APK" \
   "$ALIGNED_APK"
 
@@ -150,7 +152,9 @@ echo "Verifying output DEX integrity and stamped HostSymbols..."
 ./gradlew :patcher:run --args="--verify-output $SIGNED_APK" --console=plain
 
 shasum -a 256 "$SIGNED_APK" > "${SIGNED_APK}.sha256"
-echo "Built signed APK: $SIGNED_APK"
+echo "Built signed standalone APK: $SIGNED_APK"
 cat "${SIGNED_APK}.sha256"
-echo "Install or upgrade in place without losing session data:"
-echo "  adb install -r $SIGNED_APK"
+echo "Install directly on device (no adb or root required):"
+echo "  Tap $SIGNED_APK on the phone (uninstall stock Reddit once on first install)."
+echo "  Optional developer update without losing session data:"
+echo "    adb install -r $SIGNED_APK"

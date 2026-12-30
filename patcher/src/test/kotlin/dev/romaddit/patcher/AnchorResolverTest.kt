@@ -96,6 +96,16 @@ class AnchorResolverTest {
             recommendationCellClass = "bb3",
             surveyCellClass = "cc4",
             postCellsMethod = "d",
+            metadataCellClass = "dd5",
+            metadataIsRecommendedField = "z",
+            metadataDomainField = "w",
+            metadataPathField = "x",
+            videoElementClass = "vid9",
+            videoUrlField = "k",
+            videoIsGifField = "o",
+            videoTypeField = "i",
+            videoMp4DetailsField = "m",
+            videoMediaSynthesisField = "x",
             commentAdErrorType = "Lerr9;",
             commentAdWrapperType = "Lwrap9;"
         )
@@ -119,5 +129,15 @@ class AnchorResolverTest {
         assertEquals("bb3", map["RECOMMENDATION_CELL_CLASS"])
         assertEquals("cc4", map["SURVEY_CELL_CLASS"])
         assertEquals("d", map["POST_CELLS_METHOD"])
+        assertEquals("dd5", map["METADATA_CELL_CLASS"])
+        assertEquals("z", map["METADATA_IS_RECOMMENDED_FIELD"])
+        assertEquals("w", map["METADATA_DOMAIN_FIELD"])
+        assertEquals("x", map["METADATA_PATH_FIELD"])
+        assertEquals("vid9", map["VIDEO_ELEMENT_CLASS"])
+        assertEquals("k", map["VIDEO_URL_FIELD"])
+        assertEquals("o", map["VIDEO_IS_GIF_FIELD"])
+        assertEquals("i", map["VIDEO_TYPE_FIELD"])
+        assertEquals("m", map["VIDEO_MP4_DETAILS_FIELD"])
+        assertEquals("x", map["VIDEO_MEDIA_SYNTHESIS_FIELD"])
     }
 }

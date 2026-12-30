@@ -6,6 +6,7 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction32x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -14,7 +15,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 20 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 24 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -49,7 +50,11 @@ class RedditPatches(
         "login_request_v2_init",
         "external_auth_on_create",
         "paged_feed_data_init",
-        "hero_paged_feed_data_init"
+        "hero_paged_feed_data_init",
+        "cronet_data_source_open",
+        "default_http_data_source_open",
+        "reddit_video_data_source_open",
+        "video_surface_set_frame_rate"
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -83,6 +88,10 @@ class RedditPatches(
             "external_auth_activity" -> patchExternalAuthActivity(cls, target)
             "paged_feed_data" -> patchPagedFeedData(cls, target)
             "hero_paged_feed_data" -> patchHeroPagedFeedData(cls, target)
+            "cronet_data_source" -> patchVideoDataSourceOpen(cls, target, "cronet_data_source_open")
+            "default_http_data_source" -> patchVideoDataSourceOpen(cls, target, "default_http_data_source_open")
+            "reddit_video_data_source" -> patchVideoDataSourceOpen(cls, target, "reddit_video_data_source_open")
+            "video_surface_frame_rate" -> patchVideoSurfaceFrameRate(cls, target)
             else -> cls
         }
     }
@@ -566,6 +575,58 @@ class RedditPatches(
         return DexPatchPrimitives.replaceMethods(
             cls,
             replaceDirect = mapOf(DexPatchPrimitives.methodKey(ctor) to patched)
+        )
+    }
+
+    private fun patchVideoDataSourceOpen(cls: ClassDef, resolved: ResolvedTarget, siteId: String): ClassDef {
+        val target = findVirtual(cls, resolved.method(siteId))
+        val dataSpecType = target.parameterTypes[0].toString()
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "rewriteVideoDataSpec",
+            listOf("Ljava/lang/Object;"),
+            "Ljava/lang/Object;"
+        )
+        val (wrapper, renamed) = DexPatchPrimitives.renameAndStub(target, localRegisters = 2) { b, origRef, p0, totalParams ->
+            val p1 = p0 + 1
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p1, 1, hookRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction21c(Opcode.CHECK_CAST, 0, ImmutableTypeReference(dataSpecType)))
+            b.addInstruction(BuilderInstruction32x(Opcode.MOVE_OBJECT_16, p1, 0))
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, totalParams, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_WIDE, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_WIDE, 0))
+        }
+        appliedSites.add(siteId)
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceVirtual = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
+            addDirect = listOf(renamed)
+        )
+    }
+
+    private fun patchVideoSurfaceFrameRate(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val target = findDirect(cls, resolved.method("video_surface_set_frame_rate"))
+        val checkRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "shouldPreventVideoFrameRateThrottle",
+            listOf("F"),
+            "Z"
+        )
+        val (wrapper, renamed) = DexPatchPrimitives.renameAndStub(target, localRegisters = 1) { b, origRef, p0, totalParams ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 1, checkRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, totalParams, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites.add("video_surface_set_frame_rate")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceDirect = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
+            addDirect = listOf(renamed)
         )
     }
 

@@ -488,7 +488,12 @@ object BaselineProfileFilter {
             curTid += delta
             if (curTid < 0 || curTid >= remap.oldTypeDescriptors.size) return null
             val desc = remap.oldTypeDescriptors[curTid]
-            remap.newTypeIndexByDescriptor[desc]?.let { newClassTids.add(it) }
+            remap.newTypeIndexByDescriptor[desc]?.let { newTid ->
+                val cdefMap = remap.newTypeIdToClassDefIdx
+                if (cdefMap == null || (newTid in cdefMap.indices && cdefMap[newTid] >= 0)) {
+                    newClassTids.add(newTid)
+                }
+            }
         }
         if (newClassTids.size > 0xFFFF) return null
 

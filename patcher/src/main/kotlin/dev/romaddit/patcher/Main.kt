@@ -37,6 +37,16 @@ fun main(args: Array<String>) {
                 println("  RECOMMENDATION_CELL_CLASS=${symbols.recommendationCellClass}")
                 println("  SURVEY_CELL_CLASS=${symbols.surveyCellClass}")
                 println("  POST_CELLS_METHOD=${symbols.postCellsMethod}")
+                println("  METADATA_CELL_CLASS=${symbols.metadataCellClass}")
+                println("  METADATA_IS_RECOMMENDED_FIELD=${symbols.metadataIsRecommendedField}")
+                println("  METADATA_DOMAIN_FIELD=${symbols.metadataDomainField}")
+                println("  METADATA_PATH_FIELD=${symbols.metadataPathField}")
+                println("  VIDEO_ELEMENT_CLASS=${symbols.videoElementClass}")
+                println("  VIDEO_URL_FIELD=${symbols.videoUrlField}")
+                println("  VIDEO_IS_GIF_FIELD=${symbols.videoIsGifField}")
+                println("  VIDEO_TYPE_FIELD=${symbols.videoTypeField}")
+                println("  VIDEO_MP4_DETAILS_FIELD=${symbols.videoMp4DetailsField}")
+                println("  VIDEO_MEDIA_SYNTHESIS_FIELD=${symbols.videoMediaSynthesisField}")
                 println("  COMMENT_AD_ERROR_TYPE=${symbols.commentAdErrorType}")
                 println("  COMMENT_AD_WRAPPER_TYPE=${symbols.commentAdWrapperType}")
             }
@@ -228,7 +238,7 @@ private fun verifyOutputApk(apk: File) {
         for (f in missingFields.take(20)) println("    MISSING FIELD: $f")
         for (m in missingMethods.take(20)) println("    MISSING METHOD: $m")
         if (romadditCount == 0 || !hasRuntime || runtimeHookRefs == 0 || duplicateCollisions > 0 ||
-            stampedSymbols.size < 5 || missingFields.isNotEmpty() || missingMethods.isNotEmpty()
+            stampedSymbols.size < 15 || missingFields.isNotEmpty() || missingMethods.isNotEmpty()
         ) {
             kotlin.system.exitProcess(3)
         }
