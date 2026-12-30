@@ -28,7 +28,7 @@ Reddit ships its own R8-shrunk `kotlin.*` classes inside `classes4.dex`, where m
 
 ## `:patcher` bytecode rewriter
 
-### Structural anchors (17 anchors, 18 hook sites)
+### Structural anchors (19 anchors, 20 hook sites)
 
 All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots for R8-renamed parameter types:
 
@@ -51,6 +51,8 @@ All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots 
 | `attestation_scheduler` | `com.reddit.auth.core.accesstoken.attestation.b` | `a` | Suppresses background Play Integrity scheduler launch on self-signed builds |
 | `login_request_v2` | `com.reddit.auth.login.model.LoginRequestV2` | `<init>` | Consumes pending browser session and arms `ScriptAuthInterceptor` |
 | `external_auth_activity` | `com.reddit.session.ui.external.ExternalAuthActivity` | `onCreate` | Overrides the hardcoded `"release" == "benchmark"` gate via `RomadditRuntime.allowExternalAuth` while a browser session is pending |
+| `paged_feed_data` | `l920` (`PagedData`) | `<init>` | Filters Home/modern `FeedPagingDataSource` element lists through `RomadditRuntime.filterFeedElements` |
+| `hero_paged_feed_data` | `uap` (`HeroPagedData`) | `<init>` | Filters hero-backed paged feed element lists through `RomadditRuntime.filterFeedElements` |
 
 ### Dynamic symbol stamping
 

@@ -37,7 +37,7 @@ A user supplies an `arm64-v8a` Reddit `.apk` or `.apkm` bundle in `work/` and ru
 - In-app settings dialog: pure Android framework `AlertDialog` with dark/light theme awareness, live session counters, disclaimer, and task restart.
 - Supported environment: Android 10+ (`minSdk 29`), `arm64-v8a`, verified on Reddit `2026.49.0` (`versionCode 2649050`) on Android 15 emulator. Other Reddit versions require passing `--verify-anchors` before patching.
 - Zero-setup login: end users configure nothing (no OAuth app registration, no client ID/secret, no root, no Xposed). Tapping **Log in via browser** on `AuthActivityKt` opens Reddit's own web login page in a WebView overlay and feeds the authenticated session directly into `ExternalAuthActivity` and `RedditSessionManager`.
-- Verification scope: the full `WebView -> ExternalAuthActivity -> LoginRequestV2 -> ScriptAuthInterceptor -> RedditLoginUseCase` handoff was verified on Android 15 against a local mock endpoint (`browserLogin=1`, zero crashes, stays on `AuthActivityKt` on mock 401), and real `https://www.reddit.com/login/` loading was smoke-tested without entering credentials. Live account credentials and real feed content are supplied by the user.
+- Verification scope: real authenticated Browser Login was verified end-to-end on Android 15 (`romagram_api35`) via `https://www.reddit.com/login/` -> `ExternalAuthActivity` -> `ScriptAuthInterceptor` -> `RedditSessionManager` -> `MainActivity`. In-place `adb install -r` upgrade (`261 ms`) preserved the real session, and live Home feed filtering blocked `6` ads (`ads=6`, `0` promoted posts across 5 scrolls and a comment thread).
 - Release artifacts are self-signed (`CN=Romaddit Release`); the repository does not redistribute Reddit's proprietary APK.
 
 ## Brand Commitments
@@ -47,7 +47,7 @@ The name is Romaddit everywhere. Visual identity uses the generated orange-red s
 ## Evidence on Hand
 
 - `work/app-settings-raw.png` (exported to `site/assets/app-settings.png` and `.webp`) captures the live `SettingsDialog` rendered inside patched Reddit `2026.49.0` on Android 15 (`romagram_api35`, SwiftShader).
-- Emulator run verified on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: a925357ed90893d0bde19396d0cc2d4d9985f40d2fe0b551d2a5f240f0d39494`):
+- Emulator run verified on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: eb14752d02f768a97bad604b1ecbf53a38ab56764f07f0a935e75fdb75df38c7`):
   - `adb install -r` completed in `319 ms` over stock Reddit and `10.6 s` for the current incremental update.
   - Cold start: `TotalTime=1114 ms`, `WaitTime=1128 ms` (down from `2656 ms` prior to eliminating host `kotlin-stdlib` mismatches).
   - Hot start: `TotalTime=100 ms`, `WaitTime=106 ms`.
@@ -57,8 +57,8 @@ The name is Romaddit everywhere. Visual identity uses the generated orange-red s
   - Telemetry hook verified live prior to login (`telemetry=1` displayed in `SettingsDialog`), plus `attestation=2` from the Play Integrity bypass hooks.
   - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: Google, Phone, Apple, and Passkey buttons are hidden while Email/Username and Magic Link remain.
   - Toggle tap, close, and reopen succeeded with zero runtime errors.
-- Payload verification: `classes12.dex` contains `29` classes (`27` `dev.romaddit.mod`, `2` spilled host classes, `0` `kotlin.*` definitions, `95 KiB`), `0` cross-DEX collisions, `0` missing host fields, `0` missing host methods, `17/17` anchors `EXACT_UNIQUE`, `18/18` hooks applied, `zipalign -c -P 16 4` and `apksigner verify` (v3) passed.
-- Absent: no authenticated feed-scroll benchmark, no user testimonials, no install-count claims.
+- Payload verification: `classes12.dex` contains `29` classes (`27` `dev.romaddit.mod`, `2` spilled host classes, `0` `kotlin.*` definitions, `95 KiB`), `0` cross-DEX collisions, `0` missing host fields, `0` missing host methods, `19/19` anchors `EXACT_UNIQUE`, `20/20` hooks applied, `zipalign -c -P 16 4` and `apksigner verify` (v3) passed.
+- Live authenticated check: Browser Login persisted across `adb install -r`, Home feed cold start `TotalTime=1132 ms`, `SettingsDialog` showed `ads=6`, `telemetry=2`, `attestation=1`, and `0` `promoted_post_unit` cards appeared across initial Home view, 5 scrolls, and a comment thread.
 
 ## Product Principles
 

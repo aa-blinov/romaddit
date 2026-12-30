@@ -52,6 +52,8 @@ object PatchAnchors {
     const val ATTESTATION_SCHEDULER = "Lcom/reddit/auth/core/accesstoken/attestation/b;"
     const val LOGIN_REQUEST_V2 = "Lcom/reddit/auth/login/model/LoginRequestV2;"
     const val EXTERNAL_AUTH_ACTIVITY = "Lcom/reddit/session/ui/external/ExternalAuthActivity;"
+    const val PAGED_FEED_DATA = "Ll920;"
+    const val HERO_PAGED_FEED_DATA = "Luap;"
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
         ClassAnchor(
@@ -407,6 +409,57 @@ object PatchAnchors {
                     knownReturnType = "V",
                     isStatic = false,
                     matchKnownNameWhenUnobfuscated = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "paged_feed_data",
+            knownDescriptor = PAGED_FEED_DATA,
+            isObfuscated = true,
+            requiredStrings = setOf(
+                "PagedData(data=",
+                ", adDistance=",
+                ", prefetchDistance=",
+                ", gqlErrors="
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "paged_feed_data_init",
+                    knownName = "<init>",
+                    knownParams = listOf(
+                        "Ljava/util/List;",
+                        "Ljava/lang/String;",
+                        "*",
+                        "Ljava/lang/Integer;",
+                        "Ljava/lang/Integer;",
+                        "Ljava/util/List;"
+                    ),
+                    knownReturnType = "V",
+                    isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "hero_paged_feed_data",
+            knownDescriptor = HERO_PAGED_FEED_DATA,
+            isObfuscated = true,
+            requiredStrings = setOf(
+                "HeroPagedData(hero=",
+                ", adDistance=null, prefetchDistance=null, gqlErrors="
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "hero_paged_feed_data_init",
+                    knownName = "<init>",
+                    knownParams = listOf(
+                        "*",
+                        "Ljava/util/List;",
+                        "Ljava/lang/String;",
+                        "*",
+                        "Ljava/util/List;"
+                    ),
+                    knownReturnType = "V",
+                    isStatic = false
                 )
             )
         )

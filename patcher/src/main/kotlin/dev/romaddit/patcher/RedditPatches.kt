@@ -14,7 +14,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 18 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 20 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -47,7 +47,9 @@ class RedditPatches(
         "device_token_get_cached_value",
         "attestation_scheduler_launch",
         "login_request_v2_init",
-        "external_auth_on_create"
+        "external_auth_on_create",
+        "paged_feed_data_init",
+        "hero_paged_feed_data_init"
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -79,6 +81,8 @@ class RedditPatches(
             "attestation_scheduler" -> patchAttestationScheduler(cls, target)
             "login_request_v2" -> patchLoginRequestV2(cls, target)
             "external_auth_activity" -> patchExternalAuthActivity(cls, target)
+            "paged_feed_data" -> patchPagedFeedData(cls, target)
+            "hero_paged_feed_data" -> patchHeroPagedFeedData(cls, target)
             else -> cls
         }
     }
@@ -522,6 +526,46 @@ class RedditPatches(
         return DexPatchPrimitives.replaceMethods(
             cls,
             replaceVirtual = mapOf(DexPatchPrimitives.methodKey(target) to patched)
+        )
+    }
+
+    private fun patchPagedFeedData(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val ctor = findDirect(cls, resolved.method("paged_feed_data_init"))
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "filterFeedElements",
+            listOf("Ljava/util/List;"),
+            "Ljava/util/List;"
+        )
+        val patched = DexPatchPrimitives.injectAfterSuperInit(ctor) { mutable, insertIndex, p0 ->
+            val p1 = p0 + 1
+            mutable.addInstruction(insertIndex, BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p1, 1, hookRef))
+            mutable.addInstruction(insertIndex + 1, BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p1))
+        }
+        appliedSites.add("paged_feed_data_init")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceDirect = mapOf(DexPatchPrimitives.methodKey(ctor) to patched)
+        )
+    }
+
+    private fun patchHeroPagedFeedData(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val ctor = findDirect(cls, resolved.method("hero_paged_feed_data_init"))
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "filterFeedElements",
+            listOf("Ljava/util/List;"),
+            "Ljava/util/List;"
+        )
+        val patched = DexPatchPrimitives.injectAfterSuperInit(ctor) { mutable, insertIndex, p0 ->
+            val p2 = p0 + 2
+            mutable.addInstruction(insertIndex, BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p2, 1, hookRef))
+            mutable.addInstruction(insertIndex + 1, BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, p2))
+        }
+        appliedSites.add("hero_paged_feed_data_init")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceDirect = mapOf(DexPatchPrimitives.methodKey(ctor) to patched)
         )
     }
 

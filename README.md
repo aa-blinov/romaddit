@@ -31,7 +31,8 @@ Tested on `romagram_api35` (API 35, `arm64-v8a`, software SwiftShader) with Redd
 - Stability: `Romaddit v0.1.0 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, or `LinkageError`
 - Live telemetry interception: `SettingsDialog` displayed `telemetry=2` on launch
 - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: only `Use Email or Username`, `Email Me a Login Link`, and `Forgot password?` remain
-- Build integrity: `17/17` structural anchors `EXACT_UNIQUE`, `18/18` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
+- Build integrity: `19/19` structural anchors `EXACT_UNIQUE`, `20/20` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
+- Authenticated live Home feed verified after in-place `adb install -r` upgrade (login persisted): `ads=6`, `telemetry=2`, `attestation=1`, `0` promoted posts across initial Home view, 5 feed scrolls, and comment thread, zero crashes or linkage errors
 
 ### Browser Login (zero-setup for anyone installing the APK)
 
