@@ -17,11 +17,12 @@ class RedgifsDownloadInterceptor : Interceptor {
                 if ((urlStr as java.lang.String).startsWith(RedgifsParser.SENTINEL_PREFIX)) {
                     val slug = RedgifsParser.extractSlugFromSentinel(urlStr)
                     if (slug != null) {
-                        val resolved = RedgifsResolver.resolveBlocking(slug, 3500L)
-                        val targetUrl = resolved ?: RedgifsResolver.getFallbackUrl(slug)
+                        val resolved = RedgifsResolver.resolveBlocking(slug, 8000L)
+                        val targetUrl = resolved ?: RedgifsResolver.resolvePlayableFallbackBlocking(slug, 4000L)
                         if (targetUrl != null) {
                             val builder = request.newBuilder().url(targetUrl)
                             if (resolved != null) {
+                                builder.header("User-Agent", RedgifsResolver.BROWSER_UA)
                                 builder.header("Referer", "https://www.redgifs.com/")
                                 builder.header("Origin", "https://www.redgifs.com")
                             }

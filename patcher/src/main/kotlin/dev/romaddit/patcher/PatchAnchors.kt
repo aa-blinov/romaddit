@@ -55,6 +55,7 @@ object PatchAnchors {
     const val PAGED_FEED_DATA = "Ll920;"
     const val HERO_PAGED_FEED_DATA = "Luap;"
     const val CRONET_DATA_SOURCE = "Ljje;"
+    const val CACHE_DATA_SOURCE = "Lo57;"
     const val DEFAULT_HTTP_DATA_SOURCE = "Lunf;"
     const val REDDIT_VIDEO_DATA_SOURCE = "Lwmb0;"
     const val VIDEO_SURFACE_FRAME_RATE = "Lxg0;"
@@ -493,6 +494,24 @@ object PatchAnchors {
                         "err_cleartext_not_permitted",
                         "Content-Range"
                     )
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "cache_data_source",
+            knownDescriptor = CACHE_DATA_SOURCE,
+            isObfuscated = true,
+            requiredStrings = setOf("exo_redir", "exo_len"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "cache_data_source_open",
+                    knownName = "a",
+                    knownParams = listOf("Lo7f;"),
+                    requiredParamTypes = listOf("*"),
+                    knownReturnType = "J",
+                    requiredReturnType = "J",
+                    isStatic = false,
+                    requiredStrings = setOf("exo_redir")
                 )
             )
         ),

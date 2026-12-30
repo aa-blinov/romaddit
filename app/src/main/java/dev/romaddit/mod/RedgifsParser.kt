@@ -111,6 +111,147 @@ object RedgifsParser {
     }
 
     @JvmStatic
+    fun isDashManifestUrl(url: String?): Boolean {
+        if (url == null) return false
+        var j = (url as java.lang.String).trim() as java.lang.String
+        val qIdx = j.indexOf('?'.code)
+        if (qIdx >= 0) j = j.substring(0, qIdx) as java.lang.String
+        val hIdx = j.indexOf('#'.code)
+        if (hIdx >= 0) j = j.substring(0, hIdx) as java.lang.String
+        val lower = j.toLowerCase(Locale.ROOT) as java.lang.String
+        return lower.endsWith(".mpd")
+    }
+
+    @JvmStatic
+    fun extractMp4FromDashManifest(mpdXml: String?, manifestUrl: String?): String? {
+        if (mpdXml == null) return null
+        val orig = mpdXml as java.lang.String
+        val lower = orig.toLowerCase(Locale.ROOT) as java.lang.String
+        val len = lower.length
+        var bestCandidate: String? = null
+        var bestScore = -1
+        var pos = 0
+        while (pos < len) {
+            val tagStart = lower.indexOf("<baseurl", pos)
+            if (tagStart < 0) break
+            val afterName = tagStart + 8
+            if (afterName >= len) break
+            val nextCh = lower[afterName]
+            if (nextCh != '>' && !isWs(nextCh)) {
+                pos = afterName
+                continue
+            }
+            val openEnd = lower.indexOf('>'.code, afterName)
+            if (openEnd < 0) break
+            val closeIdx = lower.indexOf("</baseurl>", openEnd + 1)
+            if (closeIdx < 0) break
+            val rawBody = orig.substring(openEnd + 1, closeIdx)
+            val decoded = decodeXmlAmp(rawBody)
+            val candidate = (decoded as java.lang.String).trim()
+            if ((candidate as java.lang.String).length > 0) {
+                val candLower = (candidate as java.lang.String).toLowerCase(Locale.ROOT) as java.lang.String
+                var pathOnly = candLower
+                val qIdx = pathOnly.indexOf('?'.code)
+                if (qIdx >= 0) pathOnly = pathOnly.substring(0, qIdx) as java.lang.String
+                val hIdx = pathOnly.indexOf('#'.code)
+                if (hIdx >= 0) pathOnly = pathOnly.substring(0, hIdx) as java.lang.String
+                if (pathOnly.endsWith(".mp4") && pathOnly.indexOf("audio") < 0) {
+                    val score = scoreMp4Candidate(pathOnly)
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestCandidate = candidate
+                    }
+                }
+            }
+            pos = closeIdx + 10
+        }
+        val chosen = bestCandidate ?: return null
+        return resolveRelativeUrl(chosen, manifestUrl)
+    }
+
+    private fun decodeXmlAmp(raw: String): String {
+        val j = raw as java.lang.String
+        if (j.indexOf("&amp;") < 0) return raw
+        val sb = StringBuilder(j.length)
+        var i = 0
+        val len = j.length
+        while (i < len) {
+            if (i + 5 <= len && j.startsWith("&amp;", i)) {
+                sb.append('&')
+                i += 5
+            } else {
+                sb.append(j[i])
+                i++
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun scoreMp4Candidate(lowerPath: java.lang.String): Int {
+        val slash = lowerPath.lastIndexOf('/'.code)
+        val fileName = if (slash >= 0) lowerPath.substring(slash + 1) as java.lang.String else lowerPath
+        var maxNum = -1
+        var cur = 0
+        var inDigits = false
+        var i = 0
+        val len = fileName.length
+        while (i < len) {
+            val c = fileName[i]
+            if (c in '0'..'9') {
+                if (!inDigits) {
+                    inDigits = true
+                    cur = c - '0'
+                } else if (cur <= 10000) {
+                    cur = cur * 10 + (c - '0')
+                }
+            } else if (inDigits) {
+                if (cur in 1..10000 && cur > maxNum) {
+                    maxNum = cur
+                }
+                inDigits = false
+                cur = 0
+            }
+            i++
+        }
+        if (inDigits && cur in 1..10000 && cur > maxNum) {
+            maxNum = cur
+        }
+        return if (maxNum > 0) maxNum else 1
+    }
+
+    private fun resolveRelativeUrl(candidate: String, manifestUrl: String?): String? {
+        val cLower = (candidate as java.lang.String).toLowerCase(Locale.ROOT) as java.lang.String
+        if (cLower.startsWith("http://") || cLower.startsWith("https://")) {
+            return candidate
+        }
+        if (manifestUrl == null) return null
+        var base = (manifestUrl as java.lang.String).trim() as java.lang.String
+        val qIdx = base.indexOf('?'.code)
+        if (qIdx >= 0) base = base.substring(0, qIdx) as java.lang.String
+        val hIdx = base.indexOf('#'.code)
+        if (hIdx >= 0) base = base.substring(0, hIdx) as java.lang.String
+        if ((candidate as java.lang.String).startsWith("/")) {
+            val schemeIdx = base.indexOf("://")
+            if (schemeIdx < 0) return null
+            val pathSlash = base.indexOf('/'.code, schemeIdx + 3)
+            val origin = if (pathSlash >= 0) base.substring(0, pathSlash) else base.toString()
+            return origin + candidate
+        }
+        val lastSlash = base.lastIndexOf('/'.code)
+        if (lastSlash < 0) return null
+        return base.substring(0, lastSlash + 1) + candidate
+    }
+
+    private fun hexDigit(c: Char): Int {
+        return when {
+            c in '0'..'9' -> c - '0'
+            c in 'a'..'f' -> c - 'a' + 10
+            c in 'A'..'F' -> c - 'A' + 10
+            else -> -1
+        }
+    }
+
+    @JvmStatic
     fun parseTempToken(json: String?): String? {
         if (json == null) return null
         return extractJsonString(json, "token", 0, json.length)
@@ -195,6 +336,22 @@ object RedgifsParser {
                         'n' -> sb.append('\n')
                         'r' -> sb.append('\r')
                         't' -> sb.append('\t')
+                        'u' -> {
+                            if (cur + 4 < to) {
+                                val h1 = hexDigit(j[cur + 1])
+                                val h2 = hexDigit(j[cur + 2])
+                                val h3 = hexDigit(j[cur + 3])
+                                val h4 = hexDigit(j[cur + 4])
+                                if (h1 >= 0 && h2 >= 0 && h3 >= 0 && h4 >= 0) {
+                                    sb.append(((h1 shl 12) or (h2 shl 8) or (h3 shl 4) or h4).toChar())
+                                    cur += 4
+                                } else {
+                                    sb.append('u')
+                                }
+                            } else {
+                                sb.append('u')
+                            }
+                        }
                         else -> sb.append(c)
                     }
                     escaped = false

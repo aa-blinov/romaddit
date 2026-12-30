@@ -21,8 +21,10 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import okhttp3.OkHttpClient
+import java.io.IOException
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -93,6 +95,7 @@ object RomadditRuntime {
     @Volatile private var dataSpecBuildUponMethod: Method? = null
     @Volatile private var builderUriField: java.lang.reflect.Field? = null
     @Volatile private var builderHeadersField: java.lang.reflect.Field? = null
+    @Volatile private var builderKeyField: java.lang.reflect.Field? = null
     @Volatile private var builderBuildMethod: Method? = null
     private val dataSpecReflectionChecked = AtomicBoolean(false)
 
@@ -505,8 +508,8 @@ object RomadditRuntime {
                 return dataSpec
             }
             val slug = RedgifsParser.extractSlugFromSentinel(uriStr) ?: return dataSpec
-            val resolved = RedgifsResolver.resolveBlocking(slug, 4000L)
-            val targetUrl: String?
+            val resolved = RedgifsResolver.resolveBlocking(slug, 8000L)
+            val targetUrl: String
             val addHeaders: Boolean
             if (resolved != null) {
                 targetUrl = resolved
@@ -514,23 +517,29 @@ object RomadditRuntime {
                 redgifsAudioResolvedCount.incrementAndGet()
                 Log.i(TAG, "redgifs audio resolved: " + slug)
             } else {
-                targetUrl = RedgifsResolver.getFallbackUrl(slug)
-                addHeaders = false
-                Log.w(TAG, "redgifs audio fallback: " + slug)
+                val fallbackMp4 = RedgifsResolver.resolvePlayableFallbackBlocking(slug, 4000L)
+                if (fallbackMp4 != null) {
+                    targetUrl = fallbackMp4
+                    addHeaders = false
+                    Log.w(TAG, "redgifs audio fallback mp4: " + slug)
+                } else {
+                    Log.w(TAG, "redgifs stream unavailable: " + slug)
+                    throw IOException("Redgifs stream unavailable: " + slug)
+                }
             }
-            if (targetUrl == null) return dataSpec
 
             val buildUpon = dataSpecBuildUponMethod ?: return dataSpec
             val builder = buildUpon.invoke(dataSpec) ?: return dataSpec
             val bUri = builderUriField ?: return dataSpec
             val bBuild = builderBuildMethod ?: return dataSpec
             bUri.set(builder, Uri.parse(targetUrl))
+            builderKeyField?.set(builder, null)
 
             if (addHeaders) {
                 val bHeaders = builderHeadersField
                 if (bHeaders != null) {
                     val existing = bHeaders.get(builder) as? Map<*, *>
-                    val nextHeaders = HashMap<String, String>(if (existing != null) existing.size + 2 else 2)
+                    val nextHeaders = HashMap<String, String>(if (existing != null) existing.size + 3 else 3)
                     if (existing != null) {
                         val it = existing.entries.iterator()
                         while (it.hasNext()) {
@@ -538,16 +547,27 @@ object RomadditRuntime {
                             val k = entry.key
                             val v = entry.value
                             if (k is String && v is String) {
-                                nextHeaders[k] = v
+                                val kLower = (k as java.lang.String).toLowerCase(Locale.ROOT) as java.lang.String
+                                if (!kLower.equals("user-agent") &&
+                                    !kLower.equals("referer") &&
+                                    !kLower.equals("origin") &&
+                                    !kLower.equals("authorization") &&
+                                    !kLower.startsWith("x-reddit-")
+                                ) {
+                                    nextHeaders[k] = v
+                                }
                             }
                         }
                     }
+                    nextHeaders["User-Agent"] = RedgifsResolver.BROWSER_UA
                     nextHeaders["Referer"] = "https://www.redgifs.com/"
                     nextHeaders["Origin"] = "https://www.redgifs.com"
                     bHeaders.set(builder, nextHeaders)
                 }
             }
             bBuild.invoke(builder) ?: dataSpec
+        } catch (io: IOException) {
+            throw io
         } catch (t: Throwable) {
             Log.w(TAG, "rewriteVideoDataSpec failed", t)
             dataSpec
@@ -603,6 +623,9 @@ object RomadditRuntime {
                                 } else if (Map::class.java.isAssignableFrom(rf.type) && builderHeadersField == null) {
                                     rf.isAccessible = true
                                     builderHeadersField = rf
+                                } else if (rf.type == String::class.java && builderKeyField == null) {
+                                    rf.isAccessible = true
+                                    builderKeyField = rf
                                 }
                             }
                             j++
@@ -820,8 +843,8 @@ object RomadditRuntime {
                 return url
             }
             val slug = RedgifsParser.extractSlugFromSentinel(url) ?: return url
-            val resolved = RedgifsResolver.resolveBlocking(slug, 5000L)
-            resolved ?: RedgifsResolver.getFallbackUrl(slug) ?: url
+            val resolved = RedgifsResolver.resolveBlocking(slug, 8000L)
+            resolved ?: RedgifsResolver.resolvePlayableFallbackBlocking(slug, 4000L) ?: url
         } catch (_: Throwable) {
             url
         }

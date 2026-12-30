@@ -62,5 +62,62 @@ class RedgifsParserTest {
         assertNotNull(silent)
         assertFalse(silent!!.hasAudio)
         assertEquals("https://media.redgifs.com/Clip-mobile.mp4", silent.bestUrl())
+
+        val unicodeJson = """{"gif":{"hasAudio":true,"urls":{"hd":"https://media.redgifs.com/Signed.mp4?a=1\u0026b=2"}}}"""
+        val unicode = RedgifsParser.parseGifResponse(unicodeJson)
+        assertNotNull(unicode)
+        assertEquals("https://media.redgifs.com/Signed.mp4?a=1&b=2", unicode!!.bestUrl())
+    }
+
+    @Test
+    fun detectsDashManifestUrls() {
+        assertTrue(RedgifsParser.isDashManifestUrl("https://v.redd.it/abc/DASHPlaylist.mpd"))
+        assertTrue(RedgifsParser.isDashManifestUrl("https://v.redd.it/abc/DASHPlaylist.MPD?a=123#frag"))
+        assertFalse(RedgifsParser.isDashManifestUrl("https://v.redd.it/abc/DASH_720.mp4?source=fallback"))
+        assertFalse(RedgifsParser.isDashManifestUrl(null))
+    }
+
+    @Test
+    fun extractsBestNonAudioMp4FromDashManifest() {
+        val relativeMpd = """
+            <MPD>
+              <Period>
+                <AdaptationSet contentType="video">
+                  <Representation id="1"><BaseURL>CMAF_360.mp4</BaseURL></Representation>
+                  <Representation id="2"><BaseURL>CMAF_720.mp4</BaseURL></Representation>
+                  <Representation id="3"><BaseURL>DASH_480.mp4</BaseURL></Representation>
+                </AdaptationSet>
+                <AdaptationSet contentType="audio">
+                  <Representation id="4"><BaseURL>CMAF_AUDIO_1280.mp4</BaseURL></Representation>
+                  <Representation id="5"><BaseURL>DASH_audio.mp4</BaseURL></Representation>
+                </AdaptationSet>
+              </Period>
+            </MPD>
+        """.trimIndent()
+        assertEquals(
+            "https://v.redd.it/xyz/CMAF_720.mp4",
+            RedgifsParser.extractMp4FromDashManifest(relativeMpd, "https://v.redd.it/xyz/DASHPlaylist.mpd?a=1&f=sd")
+        )
+
+        val absoluteMpd = """
+            <MPD><Period><AdaptationSet>
+              <Representation><BaseURL>https://v.redd.it/xyz/DASH_1080.mp4?sig=a&amp;exp=9</BaseURL></Representation>
+            </AdaptationSet></Period></MPD>
+        """.trimIndent()
+        assertEquals(
+            "https://v.redd.it/xyz/DASH_1080.mp4?sig=a&exp=9",
+            RedgifsParser.extractMp4FromDashManifest(absoluteMpd, "https://v.redd.it/xyz/DASHPlaylist.mpd")
+        )
+
+        val rootRelativeMpd = """<MPD><BaseURL>/xyz/DASH_480.mp4</BaseURL></MPD>"""
+        assertEquals(
+            "https://v.redd.it/xyz/DASH_480.mp4",
+            RedgifsParser.extractMp4FromDashManifest(rootRelativeMpd, "https://v.redd.it/abc/DASHPlaylist.mpd")
+        )
+
+        val audioOnlyMpd = """<MPD><BaseURL>DASH_audio.mp4</BaseURL><BaseURL>init.m4s</BaseURL></MPD>"""
+        assertNull(RedgifsParser.extractMp4FromDashManifest(audioOnlyMpd, "https://v.redd.it/xyz/DASHPlaylist.mpd"))
+        assertNull(RedgifsParser.extractMp4FromDashManifest("", "https://v.redd.it/xyz/DASHPlaylist.mpd"))
+        assertNull(RedgifsParser.extractMp4FromDashManifest(null, "https://v.redd.it/xyz/DASHPlaylist.mpd"))
     }
 }

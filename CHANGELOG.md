@@ -5,6 +5,18 @@ All notable changes to Romaddit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-30
+
+### Fixed
+- **CacheDataSource disk cache poisoning**: Hooked `CacheDataSource` (`Lo57;.a`, `cache_data_source_open`) to rewrite Redgifs sentinel URIs and clear `DataSpec.key` before `SimpleCache` lookup/write, eliminating poisoned disk cache entries and bypassing stale `v0.2.0`/`v0.2.1` entries on upgrade.
+- **Playable DASH-to-MP4 fallback**: Added `RedgifsParser.isDashManifestUrl` and `RedgifsParser.extractMp4FromDashManifest` so failed Redgifs API lookups never pass `DASHPlaylist.mpd` XML into ExoPlayer's `ProgressiveMediaSource` (`Mp4Extractor`). Unresolvable streams now throw a clean `IOException` so retry works reliably.
+- **Interrupted load handling**: Propagated `InterruptedIOException` cleanly during scroll/cancel instead of swallowing `InterruptedException` and triggering fallback errors.
+- **Redgifs transport reliability**: Switched `RedgifsResolver` to pooled OkHttp HTTP/2 (`6s/8s/10s` timeouts with `HttpURLConnection` fallback), added automatic retry on transient failures, isolated `prefetchInFlight`/`onDemandInFlight` pools so playback never waits on prefetch, stopped negative cache entries from blocking retries, added `\uXXXX` JSON escape decoding in `RedgifsParser`, and set a browser `User-Agent` while stripping `x-reddit-*` and `authorization` headers on `media.redgifs.com` playback and downloads.
+- Anchor/hook totals updated to `28/28 EXACT_UNIQUE` anchors and `32/32` applied hooks across `classes12.dex` (`44` classes, `Missing host ABI refs: 0/0`, `Cross-DEX collisions: 0`).
+
+### Verified
+- Android 15 emulator (`romagram_api35`): `1www` custom feed scrolled across 6 screens (including `tenseanycougar` and `tremendouswrithingadamsstaghornedbeetle`) with `errors=0` in UI XML, `armed=27`, `resolved=14`, `aac decoder=12`, `fallback mp4=0`, `unavailable=0`, `interrupted=0`, `timeout=0`, `unrecognized=0`, and zero crashes or linkage errors.
+
 ## [0.2.1] - 2026-12-30
 
 ### Added

@@ -24,7 +24,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 31 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 32 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -61,6 +61,7 @@ class RedditPatches(
         "paged_feed_data_init",
         "hero_paged_feed_data_init",
         "cronet_data_source_open",
+        "cache_data_source_open",
         "default_http_data_source_open",
         "reddit_video_data_source_open",
         "video_surface_set_frame_rate",
@@ -105,6 +106,7 @@ class RedditPatches(
             "paged_feed_data" -> patchPagedFeedData(cls, target)
             "hero_paged_feed_data" -> patchHeroPagedFeedData(cls, target)
             "cronet_data_source" -> patchVideoDataSourceOpen(cls, target, "cronet_data_source_open")
+            "cache_data_source" -> patchVideoDataSourceOpen(cls, target, "cache_data_source_open")
             "default_http_data_source" -> patchVideoDataSourceOpen(cls, target, "default_http_data_source_open")
             "reddit_video_data_source" -> patchVideoDataSourceOpen(cls, target, "reddit_video_data_source_open")
             "video_surface_frame_rate" -> patchVideoSurfaceFrameRate(cls, target)
