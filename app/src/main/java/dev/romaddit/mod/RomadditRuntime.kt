@@ -55,6 +55,7 @@ object RomadditRuntime {
     private val adsBlockedCount = AtomicInteger(0)
     private val recommendedHiddenCount = AtomicInteger(0)
     private val clutterHiddenCount = AtomicInteger(0)
+    private val drawerPromosHiddenCount = AtomicInteger(0)
     private val telemetryBlockedCount = AtomicInteger(0)
     private val watermarkStrippedCount = AtomicInteger(0)
     private val shareLinksCleanedCount = AtomicInteger(0)
@@ -94,6 +95,9 @@ object RomadditRuntime {
     @Volatile private var builderHeadersField: java.lang.reflect.Field? = null
     @Volatile private var builderBuildMethod: Method? = null
     private val dataSpecReflectionChecked = AtomicBoolean(false)
+
+    @Volatile private var drawerHeaderItemField: java.lang.reflect.Field? = null
+    private val drawerHeaderItemFieldChecked = AtomicBoolean(false)
 
     private val CELLS_EXTRACTOR: (Any) -> Iterable<Any?>? = { item -> extractCells(item) }
     private val RECOMMENDED_CELL_CHECKER: (Any) -> Boolean = { cell -> isRecommendedMetadataCell(cell) }
@@ -389,7 +393,10 @@ object RomadditRuntime {
 
             val slug = RedgifsParser.extractSlugFromPathOrUrl(path)
                 ?: RedgifsParser.extractSlugFromPathOrUrl(origUrl)
-                ?: return
+            if (slug == null) {
+                Log.w(TAG, "redgifs slug parse failed: domain=" + domain + " path=" + path + " url=" + origUrl)
+                return
+            }
 
             val origType = videoTypeField?.get(videoCell)
             val origIsGif = try {
@@ -498,7 +505,7 @@ object RomadditRuntime {
                 return dataSpec
             }
             val slug = RedgifsParser.extractSlugFromSentinel(uriStr) ?: return dataSpec
-            val resolved = RedgifsResolver.resolveBlocking(slug, 1800L)
+            val resolved = RedgifsResolver.resolveBlocking(slug, 4000L)
             val targetUrl: String?
             val addHeaders: Boolean
             if (resolved != null) {
@@ -813,7 +820,7 @@ object RomadditRuntime {
                 return url
             }
             val slug = RedgifsParser.extractSlugFromSentinel(url) ?: return url
-            val resolved = RedgifsResolver.resolveBlocking(slug, 3500L)
+            val resolved = RedgifsResolver.resolveBlocking(slug, 5000L)
             resolved ?: RedgifsResolver.getFallbackUrl(slug) ?: url
         } catch (_: Throwable) {
             url
@@ -970,9 +977,46 @@ object RomadditRuntime {
     }
 
     @JvmStatic
+    fun shouldHideDrawerSection(headerUiModel: Any?): Boolean {
+        return try {
+            if (headerUiModel == null || !RomadditPrefs.cachedHideDrawerPromos) return false
+            var field = drawerHeaderItemField
+            if (!drawerHeaderItemFieldChecked.get()) {
+                val fields = headerUiModel.javaClass.declaredFields
+                var i = 0
+                while (i < fields.size) {
+                    val f = fields[i]
+                    if (!java.lang.reflect.Modifier.isStatic(f.modifiers) &&
+                        f.type.name == "com.reddit.screens.drawer.community.HeaderItem"
+                    ) {
+                        f.isAccessible = true
+                        drawerHeaderItemField = f
+                        field = f
+                        break
+                    }
+                    i++
+                }
+                drawerHeaderItemFieldChecked.set(true)
+            }
+            val value = field?.get(headerUiModel)
+            if (value is Enum<*>) {
+                val name = value.name
+                if (name == "REDDIT_PRO" || name == "RESOURCES" || name == "GAMES_ON_REDDIT") {
+                    drawerPromosHiddenCount.incrementAndGet()
+                    return true
+                }
+            }
+            false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @JvmStatic
     fun statsSummary(): String =
         "Session: ads=${adsBlockedCount.get()}, rec=${recommendedHiddenCount.get()}, " +
-            "clutter=${clutterHiddenCount.get()}, telemetry=${telemetryBlockedCount.get()}, " +
+            "clutter=${clutterHiddenCount.get()}, drawerPromos=${drawerPromosHiddenCount.get()}, " +
+            "telemetry=${telemetryBlockedCount.get()}, " +
             "watermarks=${watermarkStrippedCount.get()}, links=${shareLinksCleanedCount.get()}, " +
             "attestation=${playIntegrityBypassedCount.get()}, browserLogin=${scriptLoginCount.get()}, " +
             "redgifsAudio=${redgifsAudioResolvedCount.get()}, fpsThrottle=${videoRefreshThrottleBlockedCount.get()}"

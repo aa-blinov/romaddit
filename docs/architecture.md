@@ -12,9 +12,9 @@ Romaddit is a two-module native DEX bytecode mod for `com.reddit.frontpage` (`ar
 ## `:app` runtime payload
 
 - `RomadditRuntime.kt`: `@JvmStatic` entry points invoked by patched host hooks. Registers `ActivityLifecycleCallbacks` (using a `WeakReference<Activity>` updated only when the active activity changes), applies the max matching `Display.Mode` and `setFrameRateBoostOnTouchEnabled(true)` (API 34+), registers the exported `dev.romaddit.mod.OPEN_SETTINGS` broadcast receiver, serves native Settings row title/click hooks (`getNativeSettingsTitle()`, `openSettingsFromCurrentActivity()`), registers `RedgifsDownloadInterceptor` alongside `TelemetryInterceptor` and `ScriptAuthInterceptor`, detects `com.romaddit.clone.account` vs `com.reddit.account` for Clone isolation, keeps bounded reflection caches (`512` entries max) and `===` class-pointer fast paths for feed filtering/Redgifs arming, and tracks session counters.
-- `RomadditPrefs.kt`: 10 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
+- `RomadditPrefs.kt`: 11 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
 - `DisplayModeSelector.kt`: Pure-JVM helper choosing the highest refresh rate `Display.Mode` matching the current physical resolution.
-- `RedgifsParser.kt`, `RedgifsResolver.kt`, `RedgifsDownloadInterceptor.kt`: Pure-Java Redgifs v2 API resolver (`1800 ms` connect / `2500 ms` read timeouts, `1800 ms` blocking playback wait) with background prefetch, bounded URL cache, `hasArmedSlugs()` fast path, OkHttp download interceptor rewriting sentinel URLs to real HD/SD MP4 streams with CDN headers, and fallback to the original URL if resolution fails.
+- `RedgifsParser.kt`, `RedgifsResolver.kt`, `RedgifsDownloadInterceptor.kt`: Pure-Java Redgifs v2 API resolver (supports alphanumeric slugs and 6-24 digit numeric IDs, strips `.gif`/`.webm`/`.jpg`/`.jpeg`/`-sd`/`-hd` suffixes) with separate capped background `prefetchExecutor` (`MAX_PREFETCH_PENDING = 3`, one-shot token pre-warm) and 4-thread `onDemandExecutor`, `2500/3500 ms` HTTP timeouts, `4000 ms` blocking playback wait, `8 s` negative TTL, bounded URL cache, `hasArmedSlugs()` fast path, OkHttp download interceptor rewriting sentinel URLs to real HD/SD MP4 streams with CDN headers, and fallback to the original URL if resolution fails.
 - `AuthButtonFilter.kt`: Pure-JVM classifier hiding non-email sign-in buttons (Google, Phone, Apple, Passkey) by drawable entry name with localized label fallback.
 - `BrowserLogin.kt`, `BrowserAuthParser.kt`, `ScriptAuthInterceptor.kt`: Opens `https://www.reddit.com/login/` in a WebView overlay (stripping `"; wv"` from the User-Agent), captures authenticated `reddit_session` + `token_v2` cookies (requiring JWT `sub` starting with `t2_` to ignore anonymous `loid` cookies) or bearer token, resolves `/api/v1/me` on a background thread, launches `ExternalAuthActivity`, and returns synthetic `LoginSuccess` / `AccessTokenSuccess` responses so `RedditSessionManager` persists a normal session without Play Integrity or per-user OAuth setup.
 - `HostSymbols.kt`: 15 `@JvmField var` strings stamped directly into `<clinit>` by `:patcher` at patch time (`AD_POST_CLASS`, `PROMOTED_CELL_CLASS`, `RECOMMENDATION_CELL_CLASS`, `SURVEY_CELL_CLASS`, `POST_CELLS_METHOD`, `METADATA_CELL_CLASS`, `METADATA_IS_RECOMMENDED_FIELD`, `METADATA_DOMAIN_FIELD`, `METADATA_PATH_FIELD`, `VIDEO_ELEMENT_CLASS`, `VIDEO_URL_FIELD`, `VIDEO_IS_GIF_FIELD`, `VIDEO_TYPE_FIELD`, `VIDEO_MP4_DETAILS_FIELD`, `VIDEO_MEDIA_SYNTHESIS_FIELD`).
@@ -30,7 +30,7 @@ Reddit ships its own R8-shrunk `kotlin.*` classes inside `classes4.dex`, where m
 
 ## `:patcher` bytecode rewriter
 
-### Structural anchors (26 anchors, 30 hook sites)
+### Structural anchors (27 anchors, 31 hook sites)
 
 All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots for R8-renamed parameter types:
 
@@ -62,6 +62,7 @@ All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots 
 | `settings_test_crash_item` | `com.reddit.settings.usersettings.employeeonly.a` | `b` (`section`), `getOrder`, `getVisibility`, `d` (`content`) | Repurposes the hidden employee Compose item into the visible `Romaddit` row at the top of `General` (`order = -100`) with a native `icon_tools` leading icon |
 | `settings_test_crash_click` | `com.reddit.settings.usersettings.employeeonly.SendTestCrashUserSettingsItem$Content$1$1` | `invoke` | Opens `SettingsDialog` via `RomadditRuntime.openSettingsFromCurrentActivity()` |
 | `download_file_params` | `g3h` (`DownloadFileParams`) | `<init>` | Rewrites Redgifs download URLs through `RomadditRuntime.resolveDownloadUrl()` |
+| `drawer_section_helper` | `qgo0` | `h` | Skips adding `GAMES_ON_REDDIT`, `REDDIT_PRO`, and `RESOURCES` sections to the left side drawer when `Hide Drawer Promos` is enabled |
 
 ### Dynamic symbol stamping
 

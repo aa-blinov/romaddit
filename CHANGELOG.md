@@ -5,6 +5,19 @@ All notable changes to Romaddit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-30
+
+### Added
+- **Hide Drawer Promos** (11th toggle, default enabled): Hooks `Lqgo0;.h` (`drawer_section_helper` / `drawer_section_add`) to hide `Games on Reddit`, `Reddit Pro` (`Try Reddit Pro`, `Content`/`Links`), and `Resources` (`Reddit Premium`, `Earn`, `Reddit Ads`) inside the left side drawer cleanly with no leftover dividers or gaps.
+- **Numeric Redgifs ID support**: `RedgifsParser.normalizeSlug` now accepts 6 to 24 digit Redgifs IDs (such as `925790171699463062`, which return `HTTP 200` with `hasAudio: true` on Redgifs v2 API) and strips `.gif`, `.webm`, `.jpg`, `.jpeg`, `-sd`, and `-hd` suffixes.
+
+### Fixed
+- **Redgifs playback reliability**: Split `RedgifsResolver` into a capped background `prefetchExecutor` (`MAX_PREFETCH_PENDING = 3`, plus one-shot token pre-warming) and a dedicated 4-thread `onDemandExecutor` so active playback never stalls behind a 25-post feed prefetch burst. Raised HTTP timeouts to `2500/3500 ms`, blocking playback wait to `4000 ms`, lowered `NEGATIVE_TTL_MS` to `8 s`, and added diagnostic `Log.w` logging on HTTP/parse failures.
+- Anchor/hook totals updated to `27/27 EXACT_UNIQUE` anchors and `31/31` applied hooks across `classes12.dex` (`43` classes, `116 KiB`, `Missing host ABI refs: 0/0`, `Cross-DEX collisions: 0`).
+
+### Verified
+- Android 15 emulator (`romagram_api35`): side drawer confirmed free of `Games on Reddit`, `Reddit Pro`, and `Resources` items; `1www` custom feed confirmed `armed=27`, `parse_failed=0`, `fallback=0`, numeric IDs armed cleanly, and `c2.android.aac.decoder` active on fullscreen playback.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

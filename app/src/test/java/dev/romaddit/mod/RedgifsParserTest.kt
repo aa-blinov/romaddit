@@ -24,9 +24,14 @@ class RedgifsParserTest {
         assertEquals("shinybluefox", RedgifsParser.extractSlugFromPathOrUrl("https://www.redgifs.com/watch/ShinyBlueFox/"))
         assertEquals("shinybluefox", RedgifsParser.extractSlugFromPathOrUrl("https://thumbs4.redgifs.com/ShinyBlueFox-mobile.mp4"))
         assertEquals("shinybluefox", RedgifsParser.extractSlugFromPathOrUrl("https://media.redgifs.com/ShinyBlueFox-silent.mp4?expires=123"))
+        assertEquals("shinybluefox", RedgifsParser.extractSlugFromPathOrUrl("https://media.redgifs.com/ShinyBlueFox-hd.webm"))
+        assertEquals("shinybluefox", RedgifsParser.extractSlugFromPathOrUrl("https://thumbs4.redgifs.com/ShinyBlueFox-sd.gif"))
+        assertEquals("shinybluefox", RedgifsParser.extractSlugFromPathOrUrl("https://thumbs4.redgifs.com/ShinyBlueFox-poster.jpg"))
+        assertEquals("shinybluefox", RedgifsParser.extractSlugFromPathOrUrl("https://thumbs4.redgifs.com/ShinyBlueFox-large.jpeg"))
         assertNull(RedgifsParser.extractSlugFromPathOrUrl(""))
         assertNull(RedgifsParser.extractSlugFromPathOrUrl("/a"))
-        assertNull(RedgifsParser.extractSlugFromPathOrUrl("/watch/925766104934621658"))
+        assertEquals("925766104934621658", RedgifsParser.extractSlugFromPathOrUrl("/watch/925766104934621658"))
+        assertNull(RedgifsParser.extractSlugFromPathOrUrl("/watch/12345"))
     }
 
     @Test

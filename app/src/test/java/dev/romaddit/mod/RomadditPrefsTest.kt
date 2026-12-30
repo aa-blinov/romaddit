@@ -8,7 +8,7 @@ class RomadditPrefsTest {
     @Test
     fun allExpectedTogglesExistWithUniqueKeysAndDefaultTrue() {
         val keys = RomadditPrefs.toggles.map { it.key }
-        assertEquals(10, keys.size)
+        assertEquals(11, keys.size)
         assertEquals(keys.size, keys.toSet().size)
         assertEquals(
             setOf(
@@ -16,6 +16,7 @@ class RomadditPrefsTest {
                 RomadditPrefs.KEY_DISABLE_TELEMETRY,
                 RomadditPrefs.KEY_HIDE_RECOMMENDED,
                 RomadditPrefs.KEY_HIDE_CLUTTER,
+                RomadditPrefs.KEY_HIDE_DRAWER_PROMOS,
                 RomadditPrefs.KEY_REMOVE_WATERMARK,
                 RomadditPrefs.KEY_CLEAN_SHARE_LINKS,
                 RomadditPrefs.KEY_EMAIL_ONLY_AUTH,

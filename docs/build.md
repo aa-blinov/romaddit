@@ -28,8 +28,8 @@ The script performs these steps:
 3. Extracts `versionName` and `versionCode` via `aapt2`.
 4. Reuses the persistent release keystore at `work/keystore/romaddit-release.p12` (creating one on first run).
 5. Builds the R8-shrunk payload via `:app:assembleNativePayload`.
-6. Resolves all 26 structural anchors, 15 dynamic host symbols, `VISIBLE_VISIBILITY`, and `SETTINGS_ICON` via `:patcher:run --args="--resolve-anchors ..."`.
-7. Patches host DEX files (30 hook sites; adds `--clone-account-type com.romaddit.clone.account` for Clone), spills any 64K-overflow classes into `classesN.dex`, stamps `HostSymbols`, and updates `baseline.prof` / `baseline.profm`.
+6. Resolves all 27 structural anchors, 15 dynamic host symbols, `VISIBLE_VISIBILITY`, and `SETTINGS_ICON` via `:patcher:run --args="--resolve-anchors ..."`.
+7. Patches host DEX files (31 hook sites; adds `--clone-account-type com.romaddit.clone.account` for Clone), spills any 64K-overflow classes into `classesN.dex`, stamps `HostSymbols`, and updates `baseline.prof` / `baseline.profm`.
 8. Runs `zipalign -f -P 16 4`, signs with `apksigner` (APK Signature Scheme v2 + v3), verifies alignment and signature, and checks output DEX integrity with `--verify-output`.
 
 Outputs land at `out/romaddit-<version>-signed.apk` (Full) and `out/romaddit-clone-<version>-signed.apk` (Clone) as single standalone APKs (no `.dm`, `adb`, or root required on device).

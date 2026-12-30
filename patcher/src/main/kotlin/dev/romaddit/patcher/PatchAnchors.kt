@@ -61,6 +61,7 @@ object PatchAnchors {
     const val SETTINGS_TEST_CRASH_ITEM = "Lcom/reddit/settings/usersettings/employeeonly/a;"
     const val SETTINGS_TEST_CRASH_CLICK = "Lcom/reddit/settings/usersettings/employeeonly/SendTestCrashUserSettingsItem\$Content\$1\$1;"
     const val DOWNLOAD_FILE_PARAMS = "Lg3h;"
+    const val DRAWER_SECTION_HELPER = "Lqgo0;"
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
         ClassAnchor(
@@ -633,6 +634,25 @@ object PatchAnchors {
                     ),
                     knownReturnType = "V",
                     isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "drawer_section_helper",
+            knownDescriptor = DRAWER_SECTION_HELPER,
+            isObfuscated = true,
+            requiredExternalRefs = setOf(
+                "Lcom/reddit/navdrawer/analytics/CommunityDrawerAnalytics\$Section;.PRO",
+                "Lcom/reddit/navdrawer/analytics/CommunityDrawerAnalytics\$Section;.RESOURCES",
+                "Lcom/reddit/navdrawer/analytics/CommunityDrawerAnalytics\$Section;.GAMES"
+            ),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "drawer_section_add",
+                    knownName = "h",
+                    knownParams = listOf("Ljava/util/List;", "Ljava/util/Collection;", "*", "*", "Z", "I"),
+                    knownReturnType = "V",
+                    isStatic = true
                 )
             )
         )

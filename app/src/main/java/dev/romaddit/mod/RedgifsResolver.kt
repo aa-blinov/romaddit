@@ -12,21 +12,26 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Resolves Redgifs slugs to direct HD/SD MP4 URLs with audio via Redgifs v2 API.
- * Uses only java.* APIs so injected bytecode stays independent of host kotlin-stdlib.
+ * Uses separate capped prefetch and on-demand executors so ExoPlayer playback never
+ * stalls behind feed-wide prefetch bursts. Pure java.* APIs only.
  */
 object RedgifsResolver {
+    private const val TAG = "Romaddit"
     private const val TEMP_AUTH_URL = "https://api.redgifs.com/v2/auth/temporary"
     private const val GIF_API_PREFIX = "https://api.redgifs.com/v2/gifs/"
     private const val BROWSER_UA =
         "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     private const val POSITIVE_TTL_MS = 6L * 60L * 60L * 1000L
-    private const val NEGATIVE_TTL_MS = 60L * 1000L
+    private const val NEGATIVE_TTL_MS = 8L * 1000L
     private const val TOKEN_TTL_MS = 12L * 60L * 60L * 1000L
     private const val MAX_CACHE_ENTRIES = 256
+    private const val MAX_PREFETCH_PENDING = 3
 
     private class CacheEntry(
         @JvmField val url: String?,
@@ -38,6 +43,8 @@ object RedgifsResolver {
     private val cache = ConcurrentHashMap<String, CacheEntry>(64)
     private val inFlight = ConcurrentHashMap<String, Future<CacheEntry>>(32)
     private val tokenLock = ReentrantLock()
+    private val tokenWarmStarted = AtomicBoolean(false)
+    private val prefetchPending = AtomicInteger(0)
 
     @Volatile
     private var armedAny: Boolean = false
@@ -48,9 +55,17 @@ object RedgifsResolver {
     @Volatile
     private var tempTokenFetchedAtMs: Long = 0L
 
-    private val executor: ExecutorService = Executors.newFixedThreadPool(2, object : ThreadFactory {
+    private val prefetchExecutor: ExecutorService = Executors.newFixedThreadPool(2, object : ThreadFactory {
         override fun newThread(r: Runnable): Thread {
-            val t = Thread(r, "romaddit-redgifs")
+            val t = Thread(r, "romaddit-redgifs-prefetch")
+            t.isDaemon = true
+            return t
+        }
+    })
+
+    private val onDemandExecutor: ExecutorService = Executors.newFixedThreadPool(4, object : ThreadFactory {
+        override fun newThread(r: Runnable): Thread {
+            val t = Thread(r, "romaddit-redgifs-ondemand")
             t.isDaemon = true
             return t
         }
@@ -68,9 +83,12 @@ object RedgifsResolver {
             }
             fallbackUrls[slug] = fallbackOrigUrl
         }
+        warmTokenAsync()
         val cached = getFreshEntry(slug)
         if (cached != null) return
-        ensureInFlight(slug)
+        if (inFlight.containsKey(slug)) return
+        if (prefetchPending.get() >= MAX_PREFETCH_PENDING) return
+        submitPrefetch(slug)
     }
 
     @JvmStatic
@@ -81,11 +99,33 @@ object RedgifsResolver {
         val cached = getFreshEntry(slug)
         if (cached != null) return cached.url
         return try {
-            val future = ensureInFlight(slug)
+            val future = ensureOnDemand(slug)
             val entry = future.get(timeoutMs, TimeUnit.MILLISECONDS)
             entry?.url
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            logWarn("redgifs resolveBlocking failed for " + slug + ": " + t.javaClass.simpleName)
             null
+        }
+    }
+
+    private fun warmTokenAsync() {
+        val cur = tempToken
+        if (cur != null && System.currentTimeMillis() - tempTokenFetchedAtMs < TOKEN_TTL_MS) {
+            return
+        }
+        if (!tokenWarmStarted.compareAndSet(false, true)) return
+        try {
+            prefetchExecutor.execute(object : Runnable {
+                override fun run() {
+                    try {
+                        getOrFetchToken(forceRefresh = false)
+                    } finally {
+                        tokenWarmStarted.set(false)
+                    }
+                }
+            })
+        } catch (_: Throwable) {
+            tokenWarmStarted.set(false)
         }
     }
 
@@ -96,12 +136,61 @@ object RedgifsResolver {
         return null
     }
 
-    private fun ensureInFlight(slug: String): Future<CacheEntry> {
+    private fun submitPrefetch(slug: String) {
+        val count = prefetchPending.incrementAndGet()
+        if (count > MAX_PREFETCH_PENDING) {
+            prefetchPending.decrementAndGet()
+            return
+        }
+        val created = try {
+            prefetchExecutor.submit(object : Callable<CacheEntry> {
+                override fun call(): CacheEntry {
+                    try {
+                        val result = fetchGif(slug)
+                        if (cache.size > MAX_CACHE_ENTRIES) {
+                            cache.clear()
+                        }
+                        cache[slug] = result
+                        return result
+                    } finally {
+                        inFlight.remove(slug)
+                        prefetchPending.decrementAndGet()
+                    }
+                }
+            })
+        } catch (_: Throwable) {
+            prefetchPending.decrementAndGet()
+            return
+        }
+        val raced = inFlight.putIfAbsent(slug, created)
+        if (raced != null) {
+            created.cancel(false)
+            prefetchPending.decrementAndGet()
+        }
+    }
+
+    private fun ensureOnDemand(slug: String): Future<CacheEntry> {
         val existing = inFlight[slug]
-        if (existing != null) return existing
-        val created = executor.submit(object : Callable<CacheEntry> {
+        if (existing != null) {
+            if (existing.isDone) return existing
+            // Do not wait on a queued prefetch task if playback needs this slug right now.
+            if (prefetchPending.get() >= MAX_PREFETCH_PENDING) {
+                val urgent = submitOnDemand(slug)
+                return urgent
+            }
+            return existing
+        }
+        val created = submitOnDemand(slug)
+        val raced = inFlight.putIfAbsent(slug, created)
+        return raced ?: created
+    }
+
+    private fun submitOnDemand(slug: String): Future<CacheEntry> {
+        return onDemandExecutor.submit(object : Callable<CacheEntry> {
             override fun call(): CacheEntry {
                 try {
+                    val existing = getFreshEntry(slug)
+                    if (existing != null) return existing
                     val result = fetchGif(slug)
                     if (cache.size > MAX_CACHE_ENTRIES) {
                         cache.clear()
@@ -113,8 +202,6 @@ object RedgifsResolver {
                 }
             }
         })
-        val raced = inFlight.putIfAbsent(slug, created)
-        return raced ?: created
     }
 
     private fun fetchGif(slug: String): CacheEntry {
@@ -132,6 +219,7 @@ object RedgifsResolver {
             resp = httpGet(GIF_API_PREFIX + slug, token)
         }
         if (resp.code != 200 || resp.body == null) {
+            logWarn("redgifs gif API HTTP " + resp.code + " for " + slug)
             return CacheEntry(null, false, now + NEGATIVE_TTL_MS)
         }
         val info = RedgifsParser.parseGifResponse(resp.body)
@@ -139,6 +227,7 @@ object RedgifsResolver {
         return if (info != null && bestUrl != null) {
             CacheEntry(bestUrl, info.hasAudio, now + POSITIVE_TTL_MS)
         } else {
+            logWarn("redgifs gif API returned empty urls for " + slug)
             CacheEntry(null, false, now + NEGATIVE_TTL_MS)
         }
     }
@@ -165,6 +254,7 @@ object RedgifsResolver {
                     return parsed
                 }
             }
+            logWarn("redgifs auth API HTTP " + resp.code)
             return null
         } finally {
             tokenLock.unlock()
@@ -182,8 +272,8 @@ object RedgifsResolver {
             val url = URL(urlStr)
             conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
-            conn.connectTimeout = 1800
-            conn.readTimeout = 2500
+            conn.connectTimeout = 2500
+            conn.readTimeout = 3500
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("User-Agent", BROWSER_UA)
             conn.setRequestProperty("Accept", "application/json")
@@ -209,13 +299,21 @@ object RedgifsResolver {
                 reader.close()
                 HttpResult(code, sb.toString())
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            logWarn("redgifs HTTP error for " + urlStr + ": " + t.javaClass.simpleName + " " + t.message)
             HttpResult(0, null)
         } finally {
             try {
                 conn?.disconnect()
             } catch (_: Throwable) {
             }
+        }
+    }
+
+    private fun logWarn(msg: String) {
+        try {
+            android.util.Log.w(TAG, msg)
+        } catch (_: Throwable) {
         }
     }
 }

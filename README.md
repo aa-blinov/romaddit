@@ -2,11 +2,11 @@
 
 Open-source native DEX bytecode mod for the official Reddit Android app (`com.reddit.frontpage`, `arm64-v8a`) with no root, Xposed, or LSPatch required.
 
-Romaddit compiles a compact R8-shrunk runtime payload (`:app`, `42` classes / `113 KiB` in `classes12.dex`, including 2 spilled host classes) and injects it directly into a locally supplied Reddit APK via a `dexlib2` bytecode rewriter (`:patcher`).
+Romaddit compiles a compact R8-shrunk runtime payload (`:app`, `43` classes / `116 KiB` in `classes12.dex`, including 2 spilled host classes) and injects it directly into a locally supplied Reddit APK via a `dexlib2` bytecode rewriter (`:patcher`).
 
 ## Features
 
-All ten toggles default to enabled and can be toggled inside Reddit (open **You -> Settings -> Romaddit** at the top of **General**, or send `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`):
+All eleven toggles default to enabled and can be toggled inside Reddit (open **You -> Settings -> Romaddit** at the top of **General**, or send `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`):
 
 | Feature | Behavior |
 | --- | --- |
@@ -14,11 +14,12 @@ All ten toggles default to enabled and can be toggled inside Reddit (open **You 
 | Disable Telemetry | Drops EventKit, ad pixels, Firebase logging, Crashlytics, AppsFlyer, and Branch requests on OkHttp with synthetic `200 OK` `{}` responses while preserving a strict core API/media allowlist |
 | Hide Recommended | Hides suggested posts carrying recommendation context cells or `MetadataHeaderElement.isRecommended`, with a non-empty page guard so `For You` never stalls on a spinner |
 | Hide Feed Clutter | Removes surveys, contribution copilot cards, community guidance, and contributor inspiration prompts |
+| Hide Drawer Promos | Hides `Games on Reddit`, `Reddit Pro`, and `Resources` (`Reddit Premium`, `Earn`, `Reddit Ads`) in the left side drawer |
 | Remove Watermarks | Forces clean gallery downloads without attribution banners and skips watermarked clipboard copies |
 | Clean Share Links | Strips `share_id`, `rdt`, `ref*`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` tracking params while preserving functional query params and fragments; bypasses `/s/` shortlinks |
 | Email-Only Login | Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds, leaving Email/Username and Magic Link login |
 | Browser Login | Hides local device attestation and adds a `"Log in via browser"` button on `AuthActivityKt` that opens `https://www.reddit.com/login/` in a WebView overlay and hands the authenticated session off to `ExternalAuthActivity` |
-| Redgifs Audio | Rewrites Redgifs `VideoElement` entries and resolves HD/SD MP4 streams via the Redgifs v2 API for both ExoPlayer playback (`Cronet`/`DefaultHttp`/`RedditVideo` data sources, `1800 ms` connect / `2500 ms` read timeouts) and native video downloads (`RedgifsDownloadInterceptor` + `DownloadFileParams`) with stereo sound |
+| Redgifs Audio | Rewrites Redgifs `VideoElement` entries (including numeric IDs) and resolves HD/SD MP4 streams via the Redgifs v2 API with separate capped prefetch and on-demand pools for ExoPlayer playback (`Cronet`/`DefaultHttp`/`RedditVideo` data sources, `2500/3500 ms` HTTP, `4000 ms` blocking wait) and native video downloads (`RedgifsDownloadInterceptor` + `DownloadFileParams`) with stereo sound |
 | 120+ Hz Refresh Rate | Requests the highest supported `Display.Mode` matching the current resolution, enables `setFrameRateBoostOnTouchEnabled(true)` on API 34+, and blocks Media3/ExoPlayer `Surface.setFrameRate` downclocking during feed video autoplay |
 
 ## Verified on Android 15 emulator
@@ -32,11 +33,12 @@ Tested on `romagram_api35` (API 35, `arm64-v8a`, host GPU) with Reddit `2026.49.
 - Anti-downclock hook live: `fpsThrottle=6` blocked Media3 `Surface.setFrameRate` downclock attempts during Home feed scroll (`EMU_display_0` itself is fixed at `60 Hz`; real 120/144/165 Hz devices stay at peak refresh rate)
 - Redgifs Audio live on custom feed: `redgifsAudio=8` with `c2.android.aac.decoder` stereo 44.1 kHz playback
 - Memory (`dumpsys meminfo`): `~180 MiB` baseline PSS (`21.4 MiB` Dalvik heap, `23.0 MiB` native heap)
-- Stability: `Romaddit v0.2.0 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, or `LinkageError`
-- Native Settings entry verified: `Romaddit` row with native wrench leading icon renders at the top of `General` inside Reddit Settings and opens `SettingsDialog v0.2.0` with all 10 toggles
+- Stability: `Romaddit v0.2.1 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, or `LinkageError`
+- Native Settings entry verified: `Romaddit` row with native wrench leading icon renders at the top of `General` inside Reddit Settings and opens `SettingsDialog v0.2.1` with all 11 toggles
+- Clean side drawer verified: `Games on Reddit`, `Reddit Pro`, and `Resources` (`Reddit Premium`, `Earn`, `Reddit Ads`) are hidden with clean hairline dividers
 - Side-by-side Clone APK verified: `com.romaddit.clone` (`Romaddit Clone`) installs and cold-launches cleanly alongside `com.reddit.frontpage` with separate storage/accounts (`31` `"com.reddit.account"` literals rewritten across 6 DEX files)
 - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: only `Use Email or Username`, `Email Me a Login Link`, and `Forgot password?` remain
-- Build integrity: `26/26` structural anchors `EXACT_UNIQUE`, `30/30` hooks applied, `15` stamped `HostSymbols`, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
+- Build integrity: `27/27` structural anchors `EXACT_UNIQUE`, `31/31` hooks applied, `15` stamped `HostSymbols`, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
 - Authenticated live Home feed verified after in-place `adb install -r` upgrade (login persisted): `ads=6`, `telemetry=1`, `fpsThrottle=6`, `0` promoted posts, zero crashes or linkage errors
 
 ### Browser Login (zero-setup for anyone installing the APK)

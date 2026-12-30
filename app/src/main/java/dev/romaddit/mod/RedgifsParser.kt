@@ -11,12 +11,18 @@ object RedgifsParser {
 
     private val SUFFIXES_TO_STRIP = arrayOf(
         ".mp4",
+        ".gif",
+        ".webm",
+        ".jpg",
+        ".jpeg",
         "-mobile",
         "-silent",
         "-poster",
         "-large",
         "-small",
-        "-size_restricted"
+        "-size_restricted",
+        "-sd",
+        "-hd"
     )
 
     class GifInfo(
@@ -101,7 +107,7 @@ object RedgifsParser {
             if (!ok) return null
             i++
         }
-        return if (hasLetter) j.toString() else null
+        return if (hasLetter || len in 6..24) j.toString() else null
     }
 
     @JvmStatic

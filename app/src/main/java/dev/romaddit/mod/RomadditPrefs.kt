@@ -13,6 +13,7 @@ object RomadditPrefs {
     const val KEY_DISABLE_TELEMETRY = "disable_telemetry"
     const val KEY_HIDE_RECOMMENDED = "hide_recommended"
     const val KEY_HIDE_CLUTTER = "hide_clutter"
+    const val KEY_HIDE_DRAWER_PROMOS = "hide_drawer_promos"
     const val KEY_REMOVE_WATERMARK = "remove_watermark"
     const val KEY_CLEAN_SHARE_LINKS = "clean_share_links"
     const val KEY_EMAIL_ONLY_AUTH = "email_only_auth"
@@ -54,6 +55,12 @@ object RomadditPrefs {
                 key = KEY_HIDE_CLUTTER,
                 title = "Hide Feed Clutter",
                 summary = "Hide surveys, contribution copilot cards, and guidance prompts",
+                defaultValue = true
+            ),
+            ToggleSpec(
+                key = KEY_HIDE_DRAWER_PROMOS,
+                title = "Hide Drawer Promos",
+                summary = "Hide Games on Reddit, Reddit Pro, Reddit Premium, Earn, and Reddit Ads in the side drawer",
                 defaultValue = true
             ),
             ToggleSpec(
@@ -99,6 +106,7 @@ object RomadditPrefs {
     @JvmField @Volatile var cachedDisableTelemetry: Boolean = true
     @JvmField @Volatile var cachedHideRecommended: Boolean = true
     @JvmField @Volatile var cachedHideClutter: Boolean = true
+    @JvmField @Volatile var cachedHideDrawerPromos: Boolean = true
     @JvmField @Volatile var cachedRemoveWatermark: Boolean = true
     @JvmField @Volatile var cachedCleanShareLinks: Boolean = true
     @JvmField @Volatile var cachedEmailOnlyAuth: Boolean = true
@@ -137,6 +145,7 @@ object RomadditPrefs {
             KEY_DISABLE_TELEMETRY -> cachedDisableTelemetry
             KEY_HIDE_RECOMMENDED -> cachedHideRecommended
             KEY_HIDE_CLUTTER -> cachedHideClutter
+            KEY_HIDE_DRAWER_PROMOS -> cachedHideDrawerPromos
             KEY_REMOVE_WATERMARK -> cachedRemoveWatermark
             KEY_CLEAN_SHARE_LINKS -> cachedCleanShareLinks
             KEY_EMAIL_ONLY_AUTH -> cachedEmailOnlyAuth
@@ -158,6 +167,7 @@ object RomadditPrefs {
         cachedDisableTelemetry = sp.getBoolean(KEY_DISABLE_TELEMETRY, true)
         cachedHideRecommended = sp.getBoolean(KEY_HIDE_RECOMMENDED, true)
         cachedHideClutter = sp.getBoolean(KEY_HIDE_CLUTTER, true)
+        cachedHideDrawerPromos = sp.getBoolean(KEY_HIDE_DRAWER_PROMOS, true)
         cachedRemoveWatermark = sp.getBoolean(KEY_REMOVE_WATERMARK, true)
         cachedCleanShareLinks = sp.getBoolean(KEY_CLEAN_SHARE_LINKS, true)
         cachedEmailOnlyAuth = sp.getBoolean(KEY_EMAIL_ONLY_AUTH, true)
@@ -174,6 +184,7 @@ object RomadditPrefs {
             KEY_DISABLE_TELEMETRY -> cachedDisableTelemetry = value
             KEY_HIDE_RECOMMENDED -> cachedHideRecommended = value
             KEY_HIDE_CLUTTER -> cachedHideClutter = value
+            KEY_HIDE_DRAWER_PROMOS -> cachedHideDrawerPromos = value
             KEY_REMOVE_WATERMARK -> cachedRemoveWatermark = value
             KEY_CLEAN_SHARE_LINKS -> cachedCleanShareLinks = value
             KEY_EMAIL_ONLY_AUTH -> cachedEmailOnlyAuth = value

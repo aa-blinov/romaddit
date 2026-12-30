@@ -24,7 +24,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 30 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 31 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -69,7 +69,8 @@ class RedditPatches(
         "settings_item_visibility",
         "settings_item_content",
         "settings_item_click_invoke",
-        "download_file_params_init"
+        "download_file_params_init",
+        "drawer_section_add"
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -110,6 +111,7 @@ class RedditPatches(
             "settings_test_crash_item" -> patchSettingsItem(cls, target)
             "settings_test_crash_click" -> patchSettingsItemClick(cls, target)
             "download_file_params" -> patchDownloadFileParams(cls, target)
+            "drawer_section_helper" -> patchDrawerSectionHelper(cls, target)
             else -> cls
         }
     }
@@ -850,6 +852,31 @@ class RedditPatches(
         return DexPatchPrimitives.replaceMethods(
             cls,
             replaceDirect = mapOf(DexPatchPrimitives.methodKey(ctor) to patched)
+        )
+    }
+
+    private fun patchDrawerSectionHelper(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val target = findDirect(cls, resolved.method("drawer_section_add"))
+        val checkRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "shouldHideDrawerSection",
+            listOf("Ljava/lang/Object;"),
+            "Z"
+        )
+        val (wrapper, renamed) = DexPatchPrimitives.renameAndStub(target, localRegisters = 1) { b, origRef, p0, totalParams ->
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 2, 1, checkRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0, totalParams, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites.add("drawer_section_add")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceDirect = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
+            addDirect = listOf(renamed)
         )
     }
 
