@@ -24,6 +24,9 @@ import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Native embedded runtime invoked directly by bytecode hooks patched into
@@ -43,6 +46,7 @@ object RomadditRuntime {
     @Volatile
     private var currentActivity: WeakReference<Activity>? = null
 
+    private val AUTH_EXECUTOR = Executors.newSingleThreadExecutor()
     private val initialized = AtomicBoolean(false)
     private val lifecycleRegistered = AtomicBoolean(false)
     private val receiverRegistered = AtomicBoolean(false)
@@ -54,6 +58,7 @@ object RomadditRuntime {
     private val watermarkStrippedCount = AtomicInteger(0)
     private val shareLinksCleanedCount = AtomicInteger(0)
     private val playIntegrityBypassedCount = AtomicInteger(0)
+    private val scriptLoginCount = AtomicInteger(0)
 
     private val cellMethodCache = ConcurrentHashMap<Class<*>, Method>(64)
     private val noCellMethodClasses = ConcurrentHashMap<Class<*>, Boolean>(64)
@@ -395,6 +400,14 @@ object RomadditRuntime {
                 i++
             }
             builder.addInterceptor(TelemetryInterceptor.INSTANCE)
+            val after = builder.interceptors()
+            val sz2 = after.size
+            var j = 0
+            while (j < sz2) {
+                if (after[j] === ScriptAuthInterceptor.INSTANCE) return
+                j++
+            }
+            builder.addInterceptor(ScriptAuthInterceptor.INSTANCE)
         } catch (_: Throwable) {
         }
     }
@@ -405,9 +418,42 @@ object RomadditRuntime {
     }
 
     @JvmStatic
+    internal fun recordScriptLogin() {
+        scriptLoginCount.incrementAndGet()
+    }
+
+    @JvmStatic
+    fun onLoginRequestCredentials(identifier: String?, password: String?) {
+        try {
+            if (!ScriptAuthRelay.isConfigured()) return
+            val latch = CountDownLatch(1)
+            val holder = arrayOfNulls<ScriptAuthRelay.Token>(1)
+            AUTH_EXECUTOR.execute {
+                try {
+                    holder[0] = ScriptAuthClient.exchange(identifier, password)
+                } catch (_: Throwable) {
+                } finally {
+                    latch.countDown()
+                }
+            }
+            latch.await(10, TimeUnit.SECONDS)
+            val token = holder[0]
+            if (token != null) {
+                ScriptAuthInterceptor.setPendingToken(token)
+                recordScriptLogin()
+                Log.i(TAG, "script OAuth token ready")
+            } else {
+                Log.w(TAG, "script OAuth exchange failed")
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "script OAuth exchange error", t)
+        }
+    }
+
+    @JvmStatic
     fun statsSummary(): String =
         "Session: ads=${adsBlockedCount.get()}, rec=${recommendedHiddenCount.get()}, " +
             "clutter=${clutterHiddenCount.get()}, telemetry=${telemetryBlockedCount.get()}, " +
             "watermarks=${watermarkStrippedCount.get()}, links=${shareLinksCleanedCount.get()}, " +
-            "attestation=${playIntegrityBypassedCount.get()}"
+            "attestation=${playIntegrityBypassedCount.get()}, scriptLogin=${scriptLoginCount.get()}"
 }

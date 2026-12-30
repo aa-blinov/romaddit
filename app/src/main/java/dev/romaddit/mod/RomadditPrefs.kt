@@ -17,6 +17,11 @@ object RomadditPrefs {
     const val KEY_CLEAN_SHARE_LINKS = "clean_share_links"
     const val KEY_EMAIL_ONLY_AUTH = "email_only_auth"
     const val KEY_BYPASS_PLAY_INTEGRITY = "bypass_play_integrity"
+    const val KEY_SCRIPT_CLIENT_ID = "script_client_id"
+    const val KEY_SCRIPT_CLIENT_SECRET = "script_client_secret"
+    const val KEY_SCRIPT_BASE_URL = "script_base_url"
+
+    const val DEFAULT_SCRIPT_BASE_URL = "https://www.reddit.com"
 
     data class ToggleSpec(
         val key: String,
@@ -87,6 +92,9 @@ object RomadditPrefs {
     @JvmField @Volatile var cachedCleanShareLinks: Boolean = true
     @JvmField @Volatile var cachedEmailOnlyAuth: Boolean = true
     @JvmField @Volatile var cachedBypassPlayIntegrity: Boolean = true
+    @JvmField @Volatile var scriptClientId: String = ""
+    @JvmField @Volatile var scriptClientSecret: String = ""
+    @JvmField @Volatile var scriptBaseUrl: String = DEFAULT_SCRIPT_BASE_URL
 
     @Volatile
     private var prefs: SharedPreferences? = null
@@ -141,6 +149,24 @@ object RomadditPrefs {
         cachedCleanShareLinks = sp.getBoolean(KEY_CLEAN_SHARE_LINKS, true)
         cachedEmailOnlyAuth = sp.getBoolean(KEY_EMAIL_ONLY_AUTH, true)
         cachedBypassPlayIntegrity = sp.getBoolean(KEY_BYPASS_PLAY_INTEGRITY, true)
+        scriptClientId = sp.getString(KEY_SCRIPT_CLIENT_ID, "") ?: ""
+        scriptClientSecret = sp.getString(KEY_SCRIPT_CLIENT_SECRET, "") ?: ""
+        scriptBaseUrl = sp.getString(KEY_SCRIPT_BASE_URL, DEFAULT_SCRIPT_BASE_URL) ?: DEFAULT_SCRIPT_BASE_URL
+    }
+
+    @JvmStatic
+    fun setScriptAuth(clientId: String, clientSecret: String, baseUrl: String = DEFAULT_SCRIPT_BASE_URL) {
+        val jId = (clientId as java.lang.String).trim() as java.lang.String
+        val jSecret = (clientSecret as java.lang.String).trim() as java.lang.String
+        val jBase = (baseUrl as java.lang.String).trim() as java.lang.String
+        scriptClientId = jId as String
+        scriptClientSecret = jSecret as String
+        scriptBaseUrl = if ((jBase as java.lang.String).isEmpty()) DEFAULT_SCRIPT_BASE_URL else jBase as String
+        prefs?.edit()
+            ?.putString(KEY_SCRIPT_CLIENT_ID, scriptClientId)
+            ?.putString(KEY_SCRIPT_CLIENT_SECRET, scriptClientSecret)
+            ?.putString(KEY_SCRIPT_BASE_URL, scriptBaseUrl)
+            ?.apply()
     }
 
     private fun updateCache(key: String, value: Boolean) {

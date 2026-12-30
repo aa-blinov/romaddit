@@ -50,6 +50,7 @@ object PatchAnchors {
     const val AUTH_SSO_BUTTON = "Ltvg0;"
     const val DEVICE_TOKEN_REPOSITORY = "Lcom/reddit/auth/core/accesstoken/attestation/repository/b;"
     const val ATTESTATION_SCHEDULER = "Lcom/reddit/auth/core/accesstoken/attestation/b;"
+    const val LOGIN_REQUEST_V2 = "Lcom/reddit/auth/login/model/LoginRequestV2;"
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
         ClassAnchor(
@@ -360,6 +361,30 @@ object PatchAnchors {
                     knownParams = listOf("Z", "Z"),
                     knownReturnType = "V",
                     isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "login_request_v2",
+            knownDescriptor = LOGIN_REQUEST_V2,
+            isObfuscated = false,
+            requiredFieldTypeCounts = mapOf("Ljava/lang/String;" to 6),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "login_request_v2_init",
+                    knownName = "<init>",
+                    knownParams = listOf(
+                        "I",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;",
+                        "Ljava/lang/String;"
+                    ),
+                    knownReturnType = "V",
+                    isStatic = false,
+                    matchKnownNameWhenUnobfuscated = true
                 )
             )
         )

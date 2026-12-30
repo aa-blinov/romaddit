@@ -14,7 +14,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 16 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 17 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -45,7 +45,8 @@ class RedditPatches(
         "sso_button_group_render",
         "auth_sso_button_render",
         "device_token_get_cached_value",
-        "attestation_scheduler_launch"
+        "attestation_scheduler_launch",
+        "login_request_v2_init"
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -75,6 +76,7 @@ class RedditPatches(
             "auth_sso_button" -> patchAuthSsoButton(cls, target)
             "device_token_repository" -> patchDeviceTokenRepository(cls, target)
             "attestation_scheduler" -> patchAttestationScheduler(cls, target)
+            "login_request_v2" -> patchLoginRequestV2(cls, target)
             else -> cls
         }
     }
@@ -484,6 +486,24 @@ class RedditPatches(
             cls,
             replaceVirtual = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
             addDirect = listOf(renamed)
+        )
+    }
+
+    private fun patchLoginRequestV2(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val ctor = findDirect(cls, resolved.method("login_request_v2_init"))
+        val hookRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "onLoginRequestCredentials",
+            listOf("Ljava/lang/String;", "Ljava/lang/String;"),
+            "V"
+        )
+        val patched = DexPatchPrimitives.injectAfterSuperInit(ctor) { mutable, insertIndex, p0 ->
+            mutable.addInstruction(insertIndex, BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE, p0 + 1, 2, hookRef))
+        }
+        appliedSites.add("login_request_v2_init")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceDirect = mapOf(DexPatchPrimitives.methodKey(ctor) to patched)
         )
     }
 

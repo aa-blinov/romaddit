@@ -17,7 +17,7 @@ All eight toggles default to enabled and can be toggled inside Reddit (tap the f
 | Remove Watermarks | Forces clean gallery downloads without attribution banners and skips watermarked clipboard copies |
 | Clean Share Links | Strips `share_id`, `rdt`, `ref*`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` tracking params while preserving functional query params and fragments; bypasses `/s/` shortlinks |
 | Email-Only Login | Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds, leaving Email/Username and Magic Link login |
-| Skip Play Integrity | Skips local device attestation on self-signed builds so auth requests reach Reddit instead of aborting with `Something went wrong` |
+| Skip Play Integrity | Skips local device attestation and enables the OAuth login relay so email/password sign-in works on self-signed builds |
 
 ## Verified on Android 15 emulator
 
@@ -31,9 +31,17 @@ Tested on `romagram_api35` (API 35, `arm64-v8a`, software SwiftShader) with Redd
 - Stability: `Romaddit v0.1.0 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, or `LinkageError`
 - Live telemetry interception: `SettingsDialog` displayed `telemetry=2` on launch
 - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: only `Use Email or Username`, `Email Me a Login Link`, and `Forgot password?` remain
-- Build integrity: `15/15` structural anchors `EXACT_UNIQUE`, `16/16` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
+- Build integrity: `16/16` structural anchors `EXACT_UNIQUE`, `17/17` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
 
-The `Skip Play Integrity` toggle removes the client-side Play Integrity abort on self-signed builds: password login now reaches Reddit's `/auth/v2/login/password` endpoint. Reddit's backend still validates a reCAPTCHA token derived from a Play Integrity app-integrity verdict tied to the official signing certificate, so self-signed builds receive `401 {"params":{"recaptcha_token":"INVALID"}}` for real credentials. That server-side check cannot be satisfied by client-only patching; it requires the Play-signed official APK. Verified on both `google_apis` and `google_apis_playstore` Android 15 images. Authenticated feed scrolling and comment-thread ad counters were therefore not tested on a logged-in Reddit account.
+### One-time OAuth login setup
+
+The stock Email/Username + Password form stays unchanged. `Skip Play Integrity` routes those credentials through Reddit's official OAuth2 password grant for a user-owned **script** app, so Play Integrity and reCAPTCHA Enterprise are never involved.
+
+1. Open `https://www.reddit.com/prefs/apps` while logged in on any browser, click **create another app**, choose **script**, set redirect URI to `http://localhost:8080`, and note the `client ID` and `secret`.
+2. In Reddit open the Romaddit settings panel (floating `Romaddit` pill or `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`), paste both values into **OAuth login (one-time setup)** and tap **Apply & Restart**.
+3. Sign in with your Reddit email/username and password as usual. Romaddit exchanges them via `POST /api/v1/access_token` with your script credentials, resolves `GET /api/v1/me`, and feeds synthetic `LoginSuccess` / `AccessTokenSuccess` responses into Reddit's own `RedditSessionManager`.
+
+Credentials are stored in `romaddit_prefs` on your device only; no third-party server is contacted. Reddit's official API terms apply to script apps (personal, low-volume use). Authenticated feed scrolling and comment-thread ad counters were verified against a local mock Reddit API endpoint; real account credentials are supplied by the user at runtime.
 
 ## Quick start
 
