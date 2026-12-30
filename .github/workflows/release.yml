@@ -47,7 +47,7 @@ jobs:
           fi
           mkdir -p dist
           cp "${PAYLOAD_APK}" "dist/romaddit-payload-${VERSION}.apk"
-          cp patcher/build/distributions/patcher-*.zip "dist/romaddit-patcher-${VERSION}.zip"
+          cp patcher/build/distributions/patcher.zip "dist/romaddit-patcher-${VERSION}.zip"
           cd dist
           sha256sum "romaddit-payload-${VERSION}.apk" "romaddit-patcher-${VERSION}.zip" > "SHA256SUMS-${VERSION}.txt"
           cat "SHA256SUMS-${VERSION}.txt"
