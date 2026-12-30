@@ -4,6 +4,26 @@ Open-source native DEX bytecode mod for the official Reddit Android app (`com.re
 
 Romaddit compiles a compact R8-shrunk runtime payload (`:app`, `52` classes / `144 KiB` in `classes12.dex`, including 2 spilled host classes) and injects it directly into a locally supplied Reddit APK via a `dexlib2` bytecode rewriter (`:patcher`).
 
+## Quick start
+
+1. Place an `arm64-v8a` Reddit `.apk` or `.apkm` bundle inside `work/` (never commit proprietary APKs or signing keys).
+2. Build, align (16 KiB), sign, and verify (Full, Clone, or both):
+   ```bash
+   ./scripts/build-patched.sh        # Full APK (com.reddit.frontpage)
+   ./scripts/build-patched.sh --clone # Side-by-side Clone APK (com.romaddit.clone)
+   ./scripts/build-patched.sh --all   # Build both Full and Clone APKs
+   ```
+3. First install over stock Reddit requires removing stock Reddit once (signatures differ). Install the single standalone APK directly on the phone (no `adb` or root required), or optionally via `adb`:
+   ```bash
+   adb install out/romaddit-2026.49.0-signed.apk
+   ```
+4. Upgrade later to a newer Reddit base APK by placing the new `.apk`/`.apkm` in `work/`, re-running `./scripts/build-patched.sh` (which reuses `work/keystore/romaddit-release.p12`), and installing the new APK directly over the existing one (or via `adb install -r`) without losing login or preferences:
+   ```bash
+   adb install -r out/romaddit-<new-version>-signed.apk
+   ```
+
+See [docs/build.md](docs/build.md) for prerequisites and anchor verification commands.
+
 ## Features
 
 16 toggles, 4 multi-option selectors, and 3 one-tap presets (`Default`, `Data Saver`, `Max Quality`) are customizable inside Reddit (open **You -> Settings -> Romaddit** at the top of **General**, or send `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`):
@@ -48,26 +68,6 @@ End users configure nothing: no OAuth app registration, no client ID/secret, no 
 On `AuthActivityKt`, tap **Log in via browser** to open `https://www.reddit.com/login/` inside an embedded WebView overlay (with `"; wv"` stripped from the User-Agent). After signing in on Reddit's own web login page, `BrowserLogin` captures the authenticated `reddit_session` and `token_v2` cookies (requiring JWT `sub` starting with `t2_` so anonymous `loid` cookies are ignored) or bearer token, resolves `/api/v1/me` on a background thread, and launches `com.reddit.session.ui.external.ExternalAuthActivity`.
 
 The `external_auth_on_create` hook overrides Reddit's hardcoded `"release" == "benchmark"` check while a captured browser session is pending, and `ScriptAuthInterceptor` delivers synthetic `LoginSuccess` and `AccessTokenSuccess` responses so `RedditLoginUseCase` -> `ResolveUsernameAuthTokenUseCaseImpl` -> `RedditSessionManager` persists a normal session. Once `AccountManager` contains the authenticated account, `RomadditRuntime` relaunches `MainActivity`; on failure or cancellation, it returns cleanly to `AuthActivityKt`.
-
-## Quick start
-
-1. Place an `arm64-v8a` Reddit `.apk` or `.apkm` bundle inside `work/` (never commit proprietary APKs or signing keys).
-2. Build, align (16 KiB), sign, and verify (Full, Clone, or both):
-   ```bash
-   ./scripts/build-patched.sh        # Full APK (com.reddit.frontpage)
-   ./scripts/build-patched.sh --clone # Side-by-side Clone APK (com.romaddit.clone)
-   ./scripts/build-patched.sh --all   # Build both Full and Clone APKs
-   ```
-3. First install over stock Reddit requires removing stock Reddit once (signatures differ). Install the single standalone APK directly on the phone (no `adb` or root required), or optionally via `adb`:
-   ```bash
-   adb install out/romaddit-2026.49.0-signed.apk
-   ```
-4. Upgrade later to a newer Reddit base APK by placing the new `.apk`/`.apkm` in `work/`, re-running `./scripts/build-patched.sh` (which reuses `work/keystore/romaddit-release.p12`), and installing the new APK directly over the existing one (or via `adb install -r`) without losing login or preferences:
-   ```bash
-   adb install -r out/romaddit-<new-version>-signed.apk
-   ```
-
-See [docs/build.md](docs/build.md) for prerequisites and anchor verification commands.
 
 ## Documentation
 
