@@ -48,6 +48,8 @@ object PatchAnchors {
     const val SHARE_LINK_FACTORY = "Lcom/reddit/sharing/custom/url/a;"
     const val SSO_BUTTON_GROUP = "Lgwg0;"
     const val AUTH_SSO_BUTTON = "Ltvg0;"
+    const val DEVICE_TOKEN_REPOSITORY = "Lcom/reddit/auth/core/accesstoken/attestation/repository/b;"
+    const val ATTESTATION_SCHEDULER = "Lcom/reddit/auth/core/accesstoken/attestation/b;"
 
     val ALL_TARGETS: List<ClassAnchor> = listOf(
         ClassAnchor(
@@ -326,6 +328,38 @@ object PatchAnchors {
                     ),
                     knownReturnType = "V",
                     isStatic = true
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "device_token_repository",
+            knownDescriptor = DEVICE_TOKEN_REPOSITORY,
+            isObfuscated = true,
+            requiredPackagePrefix = "Lcom/reddit/auth/core/accesstoken/attestation/repository/",
+            requiredStrings = setOf("reddit_device_token_meta_key"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "device_token_get_cached_value",
+                    knownName = "i",
+                    knownParams = listOf("Lkotlin/coroutines/jvm/internal/ContinuationImpl;"),
+                    knownReturnType = "Ljava/lang/Object;",
+                    isStatic = false
+                )
+            )
+        ),
+        ClassAnchor(
+            id = "attestation_scheduler",
+            knownDescriptor = ATTESTATION_SCHEDULER,
+            isObfuscated = true,
+            requiredPackagePrefix = "Lcom/reddit/auth/core/accesstoken/attestation/",
+            requiredStrings = setOf("Expedited workers currently not allowed below Android 12", "forceRefresh"),
+            requiredMethods = listOf(
+                MethodAnchor(
+                    siteId = "attestation_scheduler_launch",
+                    knownName = "a",
+                    knownParams = listOf("Z", "Z"),
+                    knownReturnType = "V",
+                    isStatic = false
                 )
             )
         )

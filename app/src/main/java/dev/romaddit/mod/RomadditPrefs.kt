@@ -16,6 +16,7 @@ object RomadditPrefs {
     const val KEY_REMOVE_WATERMARK = "remove_watermark"
     const val KEY_CLEAN_SHARE_LINKS = "clean_share_links"
     const val KEY_EMAIL_ONLY_AUTH = "email_only_auth"
+    const val KEY_BYPASS_PLAY_INTEGRITY = "bypass_play_integrity"
 
     data class ToggleSpec(
         val key: String,
@@ -68,6 +69,12 @@ object RomadditPrefs {
                 title = "Email-Only Login",
                 summary = "Hide broken Google, Phone, and Passkey sign-in buttons on self-signed builds",
                 defaultValue = true
+            ),
+            ToggleSpec(
+                key = KEY_BYPASS_PLAY_INTEGRITY,
+                title = "Skip Play Integrity",
+                summary = "Skip device attestation so email and password sign-in works on self-signed builds",
+                defaultValue = true
             )
         )
     )
@@ -79,6 +86,7 @@ object RomadditPrefs {
     @JvmField @Volatile var cachedRemoveWatermark: Boolean = true
     @JvmField @Volatile var cachedCleanShareLinks: Boolean = true
     @JvmField @Volatile var cachedEmailOnlyAuth: Boolean = true
+    @JvmField @Volatile var cachedBypassPlayIntegrity: Boolean = true
 
     @Volatile
     private var prefs: SharedPreferences? = null
@@ -113,6 +121,7 @@ object RomadditPrefs {
             KEY_REMOVE_WATERMARK -> cachedRemoveWatermark
             KEY_CLEAN_SHARE_LINKS -> cachedCleanShareLinks
             KEY_EMAIL_ONLY_AUTH -> cachedEmailOnlyAuth
+            KEY_BYPASS_PLAY_INTEGRITY -> cachedBypassPlayIntegrity
             else -> defaultValue
         }
     }
@@ -131,6 +140,7 @@ object RomadditPrefs {
         cachedRemoveWatermark = sp.getBoolean(KEY_REMOVE_WATERMARK, true)
         cachedCleanShareLinks = sp.getBoolean(KEY_CLEAN_SHARE_LINKS, true)
         cachedEmailOnlyAuth = sp.getBoolean(KEY_EMAIL_ONLY_AUTH, true)
+        cachedBypassPlayIntegrity = sp.getBoolean(KEY_BYPASS_PLAY_INTEGRITY, true)
     }
 
     private fun updateCache(key: String, value: Boolean) {
@@ -142,6 +152,7 @@ object RomadditPrefs {
             KEY_REMOVE_WATERMARK -> cachedRemoveWatermark = value
             KEY_CLEAN_SHARE_LINKS -> cachedCleanShareLinks = value
             KEY_EMAIL_ONLY_AUTH -> cachedEmailOnlyAuth = value
+            KEY_BYPASS_PLAY_INTEGRITY -> cachedBypassPlayIntegrity = value
         }
     }
 }

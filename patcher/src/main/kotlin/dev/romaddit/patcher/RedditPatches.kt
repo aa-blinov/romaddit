@@ -14,7 +14,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference
 
 /**
- * Applies all 12 bytecode hook sites using dynamically resolved class descriptors,
+ * Applies all 16 bytecode hook sites using dynamically resolved class descriptors,
  * method signatures, and error-wrapper types (no hardcoded obfuscated names).
  */
 class RedditPatches(
@@ -43,7 +43,9 @@ class RedditPatches(
         "share_url_params_build",
         "share_link_factory_get_short_url",
         "sso_button_group_render",
-        "auth_sso_button_render"
+        "auth_sso_button_render",
+        "device_token_get_cached_value",
+        "attestation_scheduler_launch"
     )
 
     fun appliedCount(): Int = appliedSites.size
@@ -71,6 +73,8 @@ class RedditPatches(
             "share_link_factory" -> patchShareLinkFactory(cls, target)
             "sso_button_group" -> patchSsoButtonGroup(cls, target)
             "auth_sso_button" -> patchAuthSsoButton(cls, target)
+            "device_token_repository" -> patchDeviceTokenRepository(cls, target)
+            "attestation_scheduler" -> patchAttestationScheduler(cls, target)
             else -> cls
         }
     }
@@ -427,6 +431,58 @@ class RedditPatches(
         return DexPatchPrimitives.replaceMethods(
             cls,
             replaceDirect = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
+            addDirect = listOf(renamed)
+        )
+    }
+
+    private fun patchDeviceTokenRepository(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val target = findVirtual(cls, resolved.method("device_token_get_cached_value"))
+        val checkRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "shouldBypassPlayIntegrity",
+            emptyList(),
+            "Z"
+        )
+        val (wrapper, renamed) = DexPatchPrimitives.renameAndStub(target, localRegisters = 1) { b, origRef, p0, totalParams ->
+            b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, checkRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction11n(Opcode.CONST_4, 0, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, totalParams, origRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0))
+            b.addInstruction(BuilderInstruction11x(Opcode.RETURN_OBJECT, 0))
+        }
+        appliedSites.add("device_token_get_cached_value")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceVirtual = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
+            addDirect = listOf(renamed)
+        )
+    }
+
+    private fun patchAttestationScheduler(cls: ClassDef, resolved: ResolvedTarget): ClassDef {
+        val target = findVirtual(cls, resolved.method("attestation_scheduler_launch"))
+        val checkRef = DexPatchPrimitives.methodRef(
+            DexPatchPrimitives.RUNTIME_CLASS,
+            "shouldBypassPlayIntegrity",
+            emptyList(),
+            "Z"
+        )
+        val (wrapper, renamed) = DexPatchPrimitives.renameAndStub(target, localRegisters = 1) { b, origRef, p0, totalParams ->
+            b.addInstruction(BuilderInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, checkRef))
+            b.addInstruction(BuilderInstruction11x(Opcode.MOVE_RESULT, 0))
+            b.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, b.getLabel("call_orig")))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+            b.addLabel("call_orig")
+            b.addInstruction(BuilderInstruction3rc(Opcode.INVOKE_DIRECT_RANGE, p0, totalParams, origRef))
+            b.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+        }
+        appliedSites.add("attestation_scheduler_launch")
+        return DexPatchPrimitives.replaceMethods(
+            cls,
+            replaceVirtual = mapOf(DexPatchPrimitives.methodKey(target) to wrapper),
             addDirect = listOf(renamed)
         )
     }

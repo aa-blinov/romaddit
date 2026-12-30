@@ -8,12 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `Email-Only Login` toggle (7th default-true toggle) and `AuthButtonFilter` hiding Google, Phone, Apple, and Passkey sign-in options across Reddit welcome/auth sheets and `AuthActivityKt` while preserving Email/Username and Magic Link login.
-- Added `sso_button_group` (`gwg0.k`) and `auth_sso_button` (`tvg0.b`) structural anchors in `:patcher` (now 13 anchors / 14 hook sites).
+- `Email-Only Login` toggle and `AuthButtonFilter` hiding Google, Phone, Apple, and Passkey sign-in options across Reddit welcome/auth sheets and `AuthActivityKt` while preserving Email/Username and Magic Link login.
+- Added `sso_button_group` (`gwg0.k`) and `auth_sso_button` (`tvg0.b`) structural anchors in `:patcher`.
+- `Skip Play Integrity` toggle (8th default-true toggle) and `device_token_repository` / `attestation_scheduler` structural anchors stubbing local attestation and device-token lookup on self-signed builds (now 15 anchors / 16 hook sites).
 
 ### Verified
-- Android 15 emulator (`romagram_api35`) run on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: 679866f07bdea07d329d4b5779ba31eff9b28be397d9cd21c6fba389d2ffa74e`): `13/13` anchors `EXACT_UNIQUE`, `14/14` hooks applied, `0` collisions, `Missing host ABI refs: 0/0`, cold start `1114 ms`, hot start `100 ms`, `180 MiB` total PSS, `telemetry=2` on launch, and email-only login confirmed on both `IntroductionActivity` and `AuthActivityKt`.
-- Confirmed password sign-in fails on Play Integrity (`BIND_EXPRESS_INTEGRITY_SERVICE` missing on `google_apis` images, plus self-signed signature mismatch) and is not caused by `TelemetryUrlFilter`, which allows OAuth and Google Play API hosts.
+- Android 15 emulator (`romagram_api35`) run on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: d135e32dfd1b5b5190d0774bf30935621683351d6b2b5f5f8e9c188566200c83`): `15/15` anchors `EXACT_UNIQUE`, `16/16` hooks applied, `0` collisions, `Missing host ABI refs: 0/0`, `attestation=2` on launch, and email-only login confirmed on both `IntroductionActivity` and `AuthActivityKt`.
+- Password sign-in now reaches `POST /auth/v2/login/password` instead of aborting client-side. On both `google_apis` and `google_apis_playstore` images, Reddit's backend returns `401 {"params":{"recaptcha_token":"INVALID"}}` because reCAPTCHA Enterprise requires a Play Integrity app-integrity verdict bound to the official signing certificate.
 
 ## [0.1.0] - 2026-12-30
 

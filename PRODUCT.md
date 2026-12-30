@@ -14,7 +14,7 @@ Reddit power users on Android who want an ad-free, lower-telemetry, clutter-free
 
 ## Product Purpose
 
-Romaddit patches six focused privacy and feed improvements directly into a user-supplied Reddit APK using structural `dexlib2` anchors and dynamic symbol resolution. It keeps no companion app and no Xposed runtime, preserves Reddit's native UI, and reuses a persistent local release keystore so later Reddit updates install in place with `adb install -r` without losing login state.
+Romaddit patches six focused privacy and feed improvements plus login-surface and Play Integrity controls directly into a user-supplied Reddit APK using structural `dexlib2` anchors and dynamic symbol resolution. It keeps no companion app and no Xposed runtime, preserves Reddit's native UI, and reuses a persistent local release keystore so later Reddit updates install in place with `adb install -r` without losing login state.
 
 ## Positioning
 
@@ -33,9 +33,10 @@ A user supplies an `arm64-v8a` Reddit `.apk` or `.apkm` bundle in `work/` and ru
 - Remove Watermarks: forces clean gallery downloads (preserving `h1i0.c` inverted polarity) and skips watermarked attribution copies.
 - Clean Share Links: strips `share_id`, `rdt`, `ref*`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` parameters while keeping functional params (`context`, `t`, `sort`, `q`) and fragments; bypasses `/s/` shortlink generation.
 - Email-Only Login: hides Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds while preserving Email/Username and Magic Link login.
+- Skip Play Integrity: stubs local device attestation and device-token lookup so authentication requests reach Reddit's backend on self-signed builds instead of failing client-side.
 - In-app settings dialog: pure Android framework `AlertDialog` with dark/light theme awareness, live session counters, disclaimer, and task restart.
 - Supported environment: Android 10+ (`minSdk 29`), `arm64-v8a`, verified on Reddit `2026.49.0` (`versionCode 2649050`) on Android 15 emulator. Other Reddit versions require passing `--verify-anchors` before patching.
-- Known limitation: live emulator testing reached `IntroductionActivity` and the Email/Username login screen (unauthenticated); password sign-in invokes Play Integrity (`BIND_EXPRESS_INTEGRITY_SERVICE` missing on `google_apis` images and signature mismatch on self-signed APKs), so authenticated feed scrolling and comment-thread ad counters were not exercised on a logged-in Reddit account. `TelemetryUrlFilter` never matches OAuth or Google Play API hosts, so the blocker is Reddit's server-side integrity gate and not the mod's interceptor.
+- Known limitation: with `Skip Play Integrity` enabled, password login reaches Reddit's `/auth/v2/login/password` endpoint, but Reddit's backend returns `401 {"params":{"recaptcha_token":"INVALID"}}` because reCAPTCHA Enterprise validates a Play Integrity app-integrity verdict bound to the official signing certificate. Observed identically on `google_apis` (missing `BIND_EXPRESS_INTEGRITY_SERVICE`) and `google_apis_playstore` (service present, `UNRECOGNIZED_VERSION` verdict) images. Authenticated feed scrolling and comment-thread ad counters were therefore not exercised on a logged-in Reddit account.
 - Release artifacts are self-signed (`CN=Romaddit Release`); the repository does not redistribute Reddit's proprietary APK.
 
 ## Brand Commitments
@@ -45,17 +46,17 @@ The name is Romaddit everywhere. Visual identity uses the generated orange-red s
 ## Evidence on Hand
 
 - `work/app-settings-raw.png` (exported to `site/assets/app-settings.png` and `.webp`) captures the live `SettingsDialog` rendered inside patched Reddit `2026.49.0` on Android 15 (`romagram_api35`, SwiftShader).
-- Emulator run verified on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: 679866f07bdea07d329d4b5779ba31eff9b28be397d9cd21c6fba389d2ffa74e`):
+- Emulator run verified on `out/romaddit-2026.49.0-signed.apk` (`SHA-256: d135e32dfd1b5b5190d0774bf30935621683351d6b2b5f5f8e9c188566200c83`):
   - `adb install -r` completed in `319 ms` over stock Reddit and `10.6 s` for the current incremental update.
   - Cold start: `TotalTime=1114 ms`, `WaitTime=1128 ms` (down from `2656 ms` prior to eliminating host `kotlin-stdlib` mismatches).
   - Hot start: `TotalTime=100 ms`, `WaitTime=106 ms`.
   - Logcat: `Romaddit v0.1.0 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, `ClassNotFoundException`, `LinkageError`, or `Rejecting re-init` errors.
   - Memory (`dumpsys meminfo`): `180 MiB` total PSS (`21.4 MiB` Dalvik heap, `23.0 MiB` native heap).
   - Rendering (`dumpsys gfxinfo`, 30 frames under software SwiftShader): `p50=32ms`, `p90=46ms`, `p95=48ms`, `p99=105ms`, `0` missed vsyncs.
-  - Telemetry hook verified live prior to login (`telemetry=2` displayed in `SettingsDialog`).
+  - Telemetry hook verified live prior to login (`telemetry=1` displayed in `SettingsDialog`), plus `attestation=2` from the Play Integrity bypass hooks.
   - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: Google, Phone, Apple, and Passkey buttons are hidden while Email/Username and Magic Link remain.
   - Toggle tap, close, and reopen succeeded with zero runtime errors.
-- Payload verification: `classes12.dex` contains `20` classes (`18` `dev.romaddit.mod`, `2` spilled host classes, `0` `kotlin.*` definitions, `77 KiB`), `0` cross-DEX collisions, `0` missing host fields, `0` missing host methods, `13/13` anchors `EXACT_UNIQUE`, `14/14` hooks applied, `zipalign -c -P 16 4` and `apksigner verify` (v3) passed.
+- Payload verification: `classes12.dex` contains `20` classes (`18` `dev.romaddit.mod`, `2` spilled host classes, `0` `kotlin.*` definitions, `77 KiB`), `0` cross-DEX collisions, `0` missing host fields, `0` missing host methods, `15/15` anchors `EXACT_UNIQUE`, `16/16` hooks applied, `zipalign -c -P 16 4` and `apksigner verify` (v3) passed.
 - Absent: no authenticated feed-scroll benchmark, no user testimonials, no install-count claims.
 
 ## Product Principles

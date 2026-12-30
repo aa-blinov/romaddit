@@ -53,6 +53,7 @@ object RomadditRuntime {
     private val telemetryBlockedCount = AtomicInteger(0)
     private val watermarkStrippedCount = AtomicInteger(0)
     private val shareLinksCleanedCount = AtomicInteger(0)
+    private val playIntegrityBypassedCount = AtomicInteger(0)
 
     private val cellMethodCache = ConcurrentHashMap<Class<*>, Method>(64)
     private val noCellMethodClasses = ConcurrentHashMap<Class<*>, Boolean>(64)
@@ -369,6 +370,20 @@ object RomadditRuntime {
     }
 
     @JvmStatic
+    fun shouldBypassPlayIntegrity(): Boolean {
+        return try {
+            if (RomadditPrefs.cachedBypassPlayIntegrity) {
+                playIntegrityBypassedCount.incrementAndGet()
+                true
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @JvmStatic
     fun onOkHttpBuilder(builder: Any?) {
         try {
             if (builder !is OkHttpClient.Builder) return
@@ -393,5 +408,6 @@ object RomadditRuntime {
     fun statsSummary(): String =
         "Session: ads=${adsBlockedCount.get()}, rec=${recommendedHiddenCount.get()}, " +
             "clutter=${clutterHiddenCount.get()}, telemetry=${telemetryBlockedCount.get()}, " +
-            "watermarks=${watermarkStrippedCount.get()}, links=${shareLinksCleanedCount.get()}"
+            "watermarks=${watermarkStrippedCount.get()}, links=${shareLinksCleanedCount.get()}, " +
+            "attestation=${playIntegrityBypassedCount.get()}"
 }

@@ -12,7 +12,7 @@ Romaddit is a two-module native DEX bytecode mod for `com.reddit.frontpage` (`ar
 ## `:app` runtime payload
 
 - `RomadditRuntime.kt`: `@JvmStatic` entry points invoked by patched host hooks. Registers `ActivityLifecycleCallbacks` (using a `WeakReference<Activity>` updated only when the active activity changes), registers the exported `dev.romaddit.mod.OPEN_SETTINGS` broadcast receiver, injects the floating `"Romaddit"` pill button on `UserSettingsScreen`, keeps bounded reflection caches (`512` entries max) for feed cell extraction, and tracks session counters.
-- `RomadditPrefs.kt`: 7 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
+- `RomadditPrefs.kt`: 8 default-true toggles persisted in `romaddit_prefs` (`SharedPreferences`) with `@JvmField @Volatile` cached booleans for lock-free hot-path reads. Uses `ReentrantLock` and `java.util.Arrays.asList` instead of Kotlin stdlib helpers.
 - `AuthButtonFilter.kt`: Pure-JVM classifier hiding non-email sign-in buttons (Google, Phone, Apple, Passkey) by drawable entry name with localized label fallback.
 - `HostSymbols.kt`: 5 `@JvmField var` strings stamped directly into `<clinit>` by `:patcher` at patch time (`AD_POST_CLASS`, `PROMOTED_CELL_CLASS`, `RECOMMENDATION_CELL_CLASS`, `SURVEY_CELL_CLASS`, `POST_CELLS_METHOD`).
 - `FeedFilterRules.kt`: Pure-JVM classifier removing promoted posts, recommendation context cells, surveys, contribution copilot cards, and community guidance prompts.
@@ -27,7 +27,7 @@ Reddit ships its own R8-shrunk `kotlin.*` classes inside `classes4.dex`, where m
 
 ## `:patcher` bytecode rewriter
 
-### Structural anchors (13 anchors, 14 hook sites)
+### Structural anchors (15 anchors, 16 hook sites)
 
 All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots for R8-renamed parameter types:
 
@@ -46,6 +46,8 @@ All anchors in `PatchAnchors.kt` match structurally with wildcard (`"*"`) slots 
 | `share_link_factory` | `com.reddit.sharing.custom.url.a` | `c` | Bypasses `/s/` shortlink generation |
 | `sso_button_group` | `gwg0` | `k` | Skips rendering Google/Phone SSO button group and divider on login screen |
 | `auth_sso_button` | `tvg0` | `b` | Hides Google, Phone, Apple, and Passkey buttons while keeping Email/Username and Magic Link buttons |
+| `device_token_repository` | `com.reddit.auth.core.accesstoken.attestation.repository.b` | `i` | Returns `null` from device-token lookup so auth requests reach Reddit without local attestation |
+| `attestation_scheduler` | `com.reddit.auth.core.accesstoken.attestation.b` | `a` | Suppresses background Play Integrity scheduler launch on self-signed builds |
 
 ### Dynamic symbol stamping
 

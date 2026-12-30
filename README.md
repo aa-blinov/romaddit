@@ -6,7 +6,7 @@ Romaddit compiles a compact R8-shrunk runtime payload (`:app`, `20` classes / `7
 
 ## Features
 
-All seven features default to enabled and can be toggled inside Reddit (tap the floating `Romaddit` pill in User Settings, or send `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`):
+All eight toggles default to enabled and can be toggled inside Reddit (tap the floating `Romaddit` pill in User Settings, or send `adb shell am broadcast -a dev.romaddit.mod.OPEN_SETTINGS`):
 
 | Feature | Behavior |
 | --- | --- |
@@ -17,6 +17,7 @@ All seven features default to enabled and can be toggled inside Reddit (tap the 
 | Remove Watermarks | Forces clean gallery downloads without attribution banners and skips watermarked clipboard copies |
 | Clean Share Links | Strips `share_id`, `rdt`, `ref*`, `p`, `correlation_id`, `sh`, `st`, and `utm_*` tracking params while preserving functional query params and fragments; bypasses `/s/` shortlinks |
 | Email-Only Login | Hides broken Google, Phone, Apple, and Passkey sign-in buttons on self-signed builds, leaving Email/Username and Magic Link login |
+| Skip Play Integrity | Skips local device attestation on self-signed builds so auth requests reach Reddit instead of aborting with `Something went wrong` |
 
 ## Verified on Android 15 emulator
 
@@ -30,9 +31,9 @@ Tested on `romagram_api35` (API 35, `arm64-v8a`, software SwiftShader) with Redd
 - Stability: `Romaddit v0.1.0 initialized` with zero `FATAL EXCEPTION`, `VerifyError`, `NoSuchMethodError`, `NoSuchFieldError`, or `LinkageError`
 - Live telemetry interception: `SettingsDialog` displayed `telemetry=2` on launch
 - Email-only login verified on both the `IntroductionActivity` Log In sheet and `AuthActivityKt`: only `Use Email or Username`, `Email Me a Login Link`, and `Forgot password?` remain
-- Build integrity: `13/13` structural anchors `EXACT_UNIQUE`, `14/14` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
+- Build integrity: `15/15` structural anchors `EXACT_UNIQUE`, `16/16` hooks applied, `0` cross-DEX collisions, `Missing host ABI refs: 0/0`
 
-Note: emulator verification reached `IntroductionActivity` and the Email/Username login screen (unauthenticated). Password sign-in invokes Google Play Integrity (`BIND_EXPRESS_INTEGRITY_SERVICE` not found on `google_apis` emulator images, and self-signed APKs cannot obtain a matching app integrity verdict), so authenticated feed scrolling and comment-thread ad counters were not tested on a logged-in Reddit account. Authentication and Play API hosts are never matched by `TelemetryUrlFilter`, so this limitation comes from Reddit's server-side integrity gate rather than the mod.
+The `Skip Play Integrity` toggle removes the client-side Play Integrity abort on self-signed builds: password login now reaches Reddit's `/auth/v2/login/password` endpoint. Reddit's backend still validates a reCAPTCHA token derived from a Play Integrity app-integrity verdict tied to the official signing certificate, so self-signed builds receive `401 {"params":{"recaptcha_token":"INVALID"}}` for real credentials. That server-side check cannot be satisfied by client-only patching; it requires the Play-signed official APK. Verified on both `google_apis` and `google_apis_playstore` Android 15 images. Authenticated feed scrolling and comment-thread ad counters were therefore not tested on a logged-in Reddit account.
 
 ## Quick start
 
