@@ -22,9 +22,9 @@ import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Resolves Redgifs slugs to direct HD/SD MP4 URLs with audio via Redgifs v2 API.
- * Uses OkHttp HTTP/2 pooling with HttpURLConnection fallback, separate capped prefetch
- * and on-demand executors, clean InterruptedIOException propagation, and playable MP4
- * extraction when falling back from a DASH manifest. Pure java.* + binary-safe OkHttp APIs.
+ * Caches both HD and SD URLs per slug so playback and downloads switch seamlessly with
+ * zero extra API calls, uses OkHttp HTTP/2 pooling with HttpURLConnection fallback,
+ * supports configurable prefetching, and propagates InterruptedIOException cleanly.
  */
 object RedgifsResolver {
     private const val TAG = "Romaddit"
@@ -36,17 +36,22 @@ object RedgifsResolver {
     private const val PREFETCH_NEGATIVE_TTL_MS = 3L * 1000L
     private const val TOKEN_TTL_MS = 12L * 60L * 60L * 1000L
     private const val MAX_CACHE_ENTRIES = 256
-    private const val MAX_PREFETCH_PENDING = 2
     private const val CONNECT_TIMEOUT_SEC = 6L
     private const val READ_TIMEOUT_SEC = 8L
     private const val CALL_TIMEOUT_SEC = 10L
     private const val RETRY_DELAY_MS = 250L
 
     private class CacheEntry(
-        @JvmField val url: String?,
+        @JvmField val hdUrl: String?,
+        @JvmField val sdUrl: String?,
         @JvmField val hasAudio: Boolean,
         @JvmField val expiresAtMs: Long
-    )
+    ) {
+        fun hasAnyUrl(): Boolean = hdUrl != null || sdUrl != null
+
+        fun pickUrl(preferSd: Boolean): String? =
+            if (preferSd) (sdUrl ?: hdUrl) else (hdUrl ?: sdUrl)
+    }
 
     private val fallbackUrls = ConcurrentHashMap<String, String>(64)
     private val dashFallbackCache = ConcurrentHashMap<String, String>(64)
@@ -70,7 +75,7 @@ object RedgifsResolver {
     @Volatile
     private var okHttpClient: OkHttpClient? = null
 
-    private val prefetchExecutor: ExecutorService = Executors.newFixedThreadPool(2, object : ThreadFactory {
+    private val prefetchExecutor: ExecutorService = Executors.newFixedThreadPool(3, object : ThreadFactory {
         override fun newThread(r: Runnable): Thread {
             val t = Thread(r, "romaddit-redgifs-prefetch")
             t.isDaemon = true
@@ -90,7 +95,28 @@ object RedgifsResolver {
     fun hasArmedSlugs(): Boolean = armedAny
 
     @JvmStatic
-    fun registerAndPrefetch(slug: String, fallbackOrigUrl: String?) {
+    fun cachedEntryCount(): Int = cache.size
+
+    @JvmStatic
+    fun clearCaches() {
+        cache.clear()
+        dashFallbackCache.clear()
+        tokenLock.lock()
+        try {
+            tempToken = null
+            tempTokenFetchedAtMs = 0L
+        } finally {
+            tokenLock.unlock()
+        }
+    }
+
+    @JvmStatic
+    fun registerAndPrefetch(
+        slug: String,
+        fallbackOrigUrl: String?,
+        prefetchMetadata: Boolean,
+        maxPrefetchPending: Int
+    ) {
         armedAny = true
         if (fallbackOrigUrl != null && (fallbackOrigUrl as java.lang.String).length > 0) {
             if (fallbackUrls.size > MAX_CACHE_ENTRIES) {
@@ -98,12 +124,13 @@ object RedgifsResolver {
             }
             fallbackUrls[slug] = fallbackOrigUrl
         }
+        if (!prefetchMetadata || maxPrefetchPending <= 0) return
         warmTokenAsync()
         val cached = getFreshEntry(slug, allowNegative = true)
         if (cached != null) return
         if (prefetchInFlight.containsKey(slug) || onDemandInFlight.containsKey(slug)) return
-        if (prefetchPending.get() >= MAX_PREFETCH_PENDING) return
-        submitPrefetch(slug)
+        if (prefetchPending.get() >= maxPrefetchPending) return
+        submitPrefetch(slug, maxPrefetchPending)
     }
 
     @JvmStatic
@@ -111,13 +138,13 @@ object RedgifsResolver {
 
     @JvmStatic
     @Throws(InterruptedIOException::class)
-    fun resolveBlocking(slug: String, timeoutMs: Long): String? {
+    fun resolveBlocking(slug: String, timeoutMs: Long, preferSd: Boolean): String? {
         val cached = getFreshEntry(slug, allowNegative = false)
-        if (cached != null) return cached.url
+        if (cached != null) return cached.pickUrl(preferSd)
         return try {
             val future = ensureOnDemand(slug)
             val entry = future.get(timeoutMs, TimeUnit.MILLISECONDS)
-            entry?.url
+            entry?.pickUrl(preferSd)
         } catch (ie: InterruptedException) {
             Thread.currentThread().interrupt()
             throw InterruptedIOException("Redgifs resolve interrupted for " + slug)
@@ -208,16 +235,16 @@ object RedgifsResolver {
     private fun getFreshEntry(slug: String, allowNegative: Boolean): CacheEntry? {
         val entry = cache[slug] ?: return null
         if (System.currentTimeMillis() < entry.expiresAtMs) {
-            if (!allowNegative && entry.url == null) return null
+            if (!allowNegative && !entry.hasAnyUrl()) return null
             return entry
         }
         cache.remove(slug, entry)
         return null
     }
 
-    private fun submitPrefetch(slug: String) {
+    private fun submitPrefetch(slug: String, maxPrefetchPending: Int) {
         val count = prefetchPending.incrementAndGet()
-        if (count > MAX_PREFETCH_PENDING) {
+        if (count > maxPrefetchPending) {
             prefetchPending.decrementAndGet()
             return
         }
@@ -274,9 +301,9 @@ object RedgifsResolver {
     }
 
     private fun putCache(slug: String, entry: CacheEntry) {
-        if (entry.url == null) {
+        if (!entry.hasAnyUrl()) {
             val cur = cache[slug]
-            if (cur != null && cur.url != null && System.currentTimeMillis() < cur.expiresAtMs) {
+            if (cur != null && cur.hasAnyUrl() && System.currentTimeMillis() < cur.expiresAtMs) {
                 return
             }
         }
@@ -301,18 +328,17 @@ object RedgifsResolver {
                 }
                 if (resp.code == 200 && resp.body != null) {
                     val info = RedgifsParser.parseGifResponse(resp.body)
-                    val bestUrl = info?.bestUrl()
-                    return if (info != null && bestUrl != null) {
-                        CacheEntry(bestUrl, info.hasAudio, now + POSITIVE_TTL_MS)
+                    return if (info != null && (info.hdUrl != null || info.sdUrl != null)) {
+                        CacheEntry(info.hdUrl, info.sdUrl, info.hasAudio, now + POSITIVE_TTL_MS)
                     } else {
                         logWarn("redgifs gif API returned empty urls for " + slug)
-                        CacheEntry(null, false, now + PREFETCH_NEGATIVE_TTL_MS)
+                        CacheEntry(null, null, false, now + PREFETCH_NEGATIVE_TTL_MS)
                     }
                 }
                 val retryable = resp.code == 0 || resp.code == 429 || resp.code >= 500
                 if (!retryable) {
                     logWarn("redgifs gif API HTTP " + resp.code + " for " + slug)
-                    return CacheEntry(null, false, now + PREFETCH_NEGATIVE_TTL_MS)
+                    return CacheEntry(null, null, false, now + PREFETCH_NEGATIVE_TTL_MS)
                 }
                 logWarn("redgifs gif API HTTP " + resp.code + " for " + slug + " (attempt " + (attempt + 1) + ")")
             }
@@ -327,7 +353,7 @@ object RedgifsResolver {
                 }
             }
         }
-        return CacheEntry(null, false, System.currentTimeMillis() + PREFETCH_NEGATIVE_TTL_MS)
+        return CacheEntry(null, null, false, System.currentTimeMillis() + PREFETCH_NEGATIVE_TTL_MS)
     }
 
     private fun getOrFetchToken(forceRefresh: Boolean): String? {

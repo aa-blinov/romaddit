@@ -39,6 +39,9 @@ data class HostSymbolsResolved(
     val videoTypeField: String,
     val videoMp4DetailsField: String,
     val videoMediaSynthesisField: String,
+    val videoPrefetchField: String,
+    val emptyPersistentListClass: String,
+    val emptyPersistentListField: String,
     val commentAdErrorType: String,
     val commentAdWrapperType: String,
     val visibleVisibilityOwner: String,
@@ -231,6 +234,9 @@ object HostSymbolResolver {
             ?: throw IllegalStateException("Could not resolve mediaSynthesis field from ${resolvedVideoElementDef.type}")
         val videoTypeField = resolvedVideoElementDef.instanceFields.singleOrNull { it.type == VIDEO_TYPE_ENUM_DESC }?.name
             ?: throw IllegalStateException("Could not resolve VideoElement.type field from ${resolvedVideoElementDef.type}")
+        val (videoPrefetchField, emptyPersistentListClass, emptyPersistentListField) =
+            extractVideoPrefetchAndEmptyList(resolvedVideoElementDef)
+                ?: throw IllegalStateException("Could not resolve VideoElement prefetch field/empty list from ${resolvedVideoElementDef.type}")
         val (errorType, wrapperType) = commentAdClassDef?.let {
             extractCommentAdErrorPair(it, commentAdMethod)
         } ?: throw IllegalStateException("Could not resolve comment-ad error wrapper from $commentAdDesc")
@@ -259,6 +265,9 @@ object HostSymbolResolver {
             videoTypeField = videoTypeField,
             videoMp4DetailsField = videoMp4DetailsField,
             videoMediaSynthesisField = videoMediaSynthesisField,
+            videoPrefetchField = videoPrefetchField,
+            emptyPersistentListClass = emptyPersistentListClass,
+            emptyPersistentListField = emptyPersistentListField,
             commentAdErrorType = errorType,
             commentAdWrapperType = wrapperType,
             visibleVisibilityOwner = visFieldRef.definingClass,
@@ -672,6 +681,40 @@ object HostSymbolResolver {
         return null
     }
 
+    private fun extractVideoPrefetchAndEmptyList(cls: ClassDef): Triple<String, String, String>? {
+        for (m in cls.directMethods) {
+            if (m.name != "<init>") continue
+            val impl = m.implementation ?: continue
+            val insns = impl.instructions.toList()
+            for (i in insns.indices) {
+                val insn = insns[i]
+                if (insn.opcode != Opcode.SGET_OBJECT || insn !is ReferenceInstruction || insn !is OneRegisterInstruction) {
+                    continue
+                }
+                val emptyRef = insn.reference as? FieldReference ?: continue
+                if (emptyRef.definingClass != emptyRef.type) continue
+                if (emptyRef.definingClass.startsWith("Ljava/") || emptyRef.definingClass.startsWith("Lkotlin/")) continue
+                val valReg = insn.registerA
+                val end = minOf(insns.size, i + 3)
+                for (j in i + 1 until end) {
+                    val next = insns[j]
+                    if (next.opcode == Opcode.IPUT_OBJECT && next is ReferenceInstruction && next is TwoRegisterInstruction) {
+                        if (next.registerA != valReg) continue
+                        val prefetchRef = next.reference as? FieldReference ?: continue
+                        if (prefetchRef.definingClass == cls.type && prefetchRef.type != emptyRef.type) {
+                            return Triple(
+                                prefetchRef.name,
+                                descriptorToDotName(emptyRef.definingClass),
+                                emptyRef.name
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
     private fun extractCommentAdErrorPair(cls: ClassDef, method: ResolvedMethod): Pair<String, String>? {
         val target = cls.virtualMethods.firstOrNull {
             it.name == method.name &&
@@ -730,7 +773,10 @@ object HostSymbolResolver {
             "VIDEO_IS_GIF_FIELD" to symbols.videoIsGifField,
             "VIDEO_TYPE_FIELD" to symbols.videoTypeField,
             "VIDEO_MP4_DETAILS_FIELD" to symbols.videoMp4DetailsField,
-            "VIDEO_MEDIA_SYNTHESIS_FIELD" to symbols.videoMediaSynthesisField
+            "VIDEO_MEDIA_SYNTHESIS_FIELD" to symbols.videoMediaSynthesisField,
+            "VIDEO_PREFETCH_FIELD" to symbols.videoPrefetchField,
+            "EMPTY_PERSISTENT_LIST_CLASS" to symbols.emptyPersistentListClass,
+            "EMPTY_PERSISTENT_LIST_FIELD" to symbols.emptyPersistentListField
         )
         val b = MethodImplementationBuilder(1)
         for ((fieldName, value) in values) {

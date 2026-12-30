@@ -11,8 +11,8 @@ android {
         applicationId = "dev.romaddit.mod"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
     }
 
     buildFeatures {

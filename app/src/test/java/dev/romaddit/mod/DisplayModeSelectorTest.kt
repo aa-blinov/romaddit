@@ -53,4 +53,36 @@ class DisplayModeSelectorTest {
         assertEquals(1, single!!.modeId)
         assertEquals(60.000004f, single.refreshRate, 0.001f)
     }
+
+    @Test
+    fun picksTargetHzWithToleranceAndSafeFallbacks() {
+        val triMode = arrayOf(
+            DisplayModeInfo(1, 1080, 2400, 60.0f),
+            DisplayModeInfo(2, 1080, 2400, 90.00001f),
+            DisplayModeInfo(3, 1080, 2400, 120.0f)
+        )
+        val picked90 = DisplayModeSelector.pickModeForTargetHz(triMode, 1080, 2400, 90.0f)
+        assertNotNull(picked90)
+        assertEquals(2, picked90!!.modeId)
+
+        val dualMode = arrayOf(
+            DisplayModeInfo(1, 1080, 2400, 60.0f),
+            DisplayModeInfo(2, 1080, 2400, 120.0f)
+        )
+        val underFallback = DisplayModeSelector.pickModeForTargetHz(dualMode, 1080, 2400, 90.0f)
+        assertNotNull(underFallback)
+        assertEquals(1, underFallback!!.modeId)
+
+        val highOnly = arrayOf(
+            DisplayModeInfo(1, 1080, 2400, 120.0f),
+            DisplayModeInfo(2, 1080, 2400, 144.0f)
+        )
+        val overFallback = DisplayModeSelector.pickModeForTargetHz(highOnly, 1080, 2400, 90.0f)
+        assertNotNull(overFallback)
+        assertEquals(1, overFallback!!.modeId)
+
+        val maxMode = DisplayModeSelector.pickModeForTargetHz(triMode, 1080, 2400, 0.0f)
+        assertNotNull(maxMode)
+        assertEquals(3, maxMode!!.modeId)
+    }
 }

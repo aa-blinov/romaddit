@@ -10,6 +10,8 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,7 +25,9 @@ import android.widget.TextView
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.lang.ref.WeakReference
+import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -64,9 +68,17 @@ object RomadditRuntime {
     private val playIntegrityBypassedCount = AtomicInteger(0)
     private val scriptLoginCount = AtomicInteger(0)
     private val redgifsAudioResolvedCount = AtomicInteger(0)
+    private val redgifsHdResolvedCount = AtomicInteger(0)
+    private val redgifsSdResolvedCount = AtomicInteger(0)
+    private val redgifsPrefetchRewrittenCount = AtomicInteger(0)
+    private val redgifsPrefetchClearedCount = AtomicInteger(0)
     private val videoRefreshThrottleBlockedCount = AtomicInteger(0)
     private val highRefreshRateLogged = AtomicBoolean(false)
     private val pendingRelaunchAfterBrowserLogin = AtomicBoolean(false)
+
+    @Volatile private var lastMeteredCheckMs: Long = 0L
+    @Volatile private var cachedMetered: Boolean = false
+    @Volatile private var lastAppliedRefreshMode: Int = -1
 
     private val cellMethodCache = ConcurrentHashMap<Class<*>, Method>(64)
     private val noCellMethodClasses = ConcurrentHashMap<Class<*>, Boolean>(64)
@@ -80,12 +92,22 @@ object RomadditRuntime {
     @Volatile private var metadataPathField: java.lang.reflect.Field? = null
     private val metadataLinkFieldsChecked = AtomicBoolean(false)
 
-    @Volatile private var videoUrlField: java.lang.reflect.Field? = null
-    @Volatile private var videoIsGifField: java.lang.reflect.Field? = null
-    @Volatile private var videoTypeField: java.lang.reflect.Field? = null
-    @Volatile private var videoMp4DetailsField: java.lang.reflect.Field? = null
-    @Volatile private var videoMediaSynthesisField: java.lang.reflect.Field? = null
+    @Volatile private var videoUrlField: Field? = null
+    @Volatile private var videoIsGifField: Field? = null
+    @Volatile private var videoTypeField: Field? = null
+    @Volatile private var videoMp4DetailsField: Field? = null
+    @Volatile private var videoMediaSynthesisField: Field? = null
+    @Volatile private var videoPrefetchField: Field? = null
+    @Volatile private var emptyPersistentList: Any? = null
     @Volatile private var videoTypeMp4Enum: Any? = null
+    @Volatile private var prefetchItemUrlsField: Field? = null
+    @Volatile private var prefetchItemTypeField: Field? = null
+    @Volatile private var prefetchItemFieldsChecked: Boolean = false
+    @Volatile private var videoUrlsLegacyField: Field? = null
+    @Volatile private var videoUrlsDashField: Field? = null
+    @Volatile private var videoUrlsMp4sField: Field? = null
+    @Volatile private var videoUrlsLocalField: Field? = null
+    @Volatile private var videoUrlsFieldsChecked: Boolean = false
     @Volatile private var cachedMetaClass: Class<*>? = null
     @Volatile private var cachedVideoClass: Class<*>? = null
     private val videoFieldsChecked = AtomicBoolean(false)
@@ -226,11 +248,61 @@ object RomadditRuntime {
         // No floating settings overlay to detach.
     }
 
+    @JvmStatic
+    fun isMeteredNetwork(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - lastMeteredCheckMs < 2000L) {
+            return cachedMetered
+        }
+        val ctx = appContext ?: return false
+        val metered = try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            if (cm == null) {
+                false
+            } else {
+                val net = cm.activeNetwork
+                if (net == null) {
+                    false
+                } else {
+                    val caps = cm.getNetworkCapabilities(net)
+                    if (caps != null) {
+                        !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                    } else {
+                        cm.isActiveNetworkMetered
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            false
+        }
+        cachedMetered = metered
+        lastMeteredCheckMs = now
+        return metered
+    }
+
+    @JvmStatic
+    fun shouldPreferSdForPlayback(): Boolean {
+        return when (RomadditPrefs.cachedRedgifsQuality) {
+            RomadditPrefs.REDGIFS_QUALITY_SD -> true
+            RomadditPrefs.REDGIFS_QUALITY_HD -> false
+            else -> isMeteredNetwork()
+        }
+    }
+
+    @JvmStatic
+    fun shouldPreferSdForDownload(): Boolean {
+        return when (RomadditPrefs.cachedRedgifsDownloadQuality) {
+            RomadditPrefs.REDGIFS_DL_MATCH -> shouldPreferSdForPlayback()
+            else -> false
+        }
+    }
+
     private fun applyHighRefreshRate(activity: Activity) {
         try {
             val window = activity.window ?: return
             val lp = window.attributes ?: return
-            if (!RomadditPrefs.cachedHighRefreshRate) {
+            val mode = RomadditPrefs.cachedRefreshRateMode
+            if (mode == RomadditPrefs.REFRESH_SYSTEM) {
                 if (lp.preferredDisplayModeId != 0 || lp.preferredRefreshRate != 0f) {
                     lp.preferredDisplayModeId = 0
                     lp.preferredRefreshRate = 0f
@@ -253,23 +325,34 @@ object RomadditRuntime {
                 val m = supported[idx]
                 DisplayModeInfo(m.modeId, m.physicalWidth, m.physicalHeight, m.refreshRate)
             }
-            val best = DisplayModeSelector.pickHighestRefreshMode(
-                infos,
-                curMode.physicalWidth,
-                curMode.physicalHeight
-            ) ?: return
+            val best = if (mode == RomadditPrefs.REFRESH_90) {
+                DisplayModeSelector.pickModeForTargetHz(
+                    infos,
+                    curMode.physicalWidth,
+                    curMode.physicalHeight,
+                    90f
+                )
+            } else {
+                DisplayModeSelector.pickHighestRefreshMode(
+                    infos,
+                    curMode.physicalWidth,
+                    curMode.physicalHeight
+                )
+            } ?: return
             if (lp.preferredDisplayModeId != best.modeId || lp.preferredRefreshRate != best.refreshRate) {
                 lp.preferredDisplayModeId = best.modeId
                 lp.preferredRefreshRate = best.refreshRate
                 window.attributes = lp
             }
-            if (Build.VERSION.SDK_INT >= 34) {
+            if (Build.VERSION.SDK_INT >= 34 && mode == RomadditPrefs.REFRESH_MAX) {
                 window.setFrameRateBoostOnTouchEnabled(true)
             }
-            if (highRefreshRateLogged.compareAndSet(false, true)) {
+            if (highRefreshRateLogged.compareAndSet(false, true) || lastAppliedRefreshMode != mode) {
+                lastAppliedRefreshMode = mode
                 Log.i(
                     TAG,
-                    "high refresh rate active: modeId=" + best.modeId +
+                    "refresh rate active: policy=" + mode +
+                        " modeId=" + best.modeId +
                         " hz=" + best.refreshRate +
                         " modes=" + count
                 )
@@ -281,7 +364,10 @@ object RomadditRuntime {
     @JvmStatic
     fun shouldPreventVideoFrameRateThrottle(frameRate: Float): Boolean {
         return try {
-            if (RomadditPrefs.cachedHighRefreshRate && frameRate > 0f) {
+            if (RomadditPrefs.cachedBlockVideoFpsThrottle &&
+                RomadditPrefs.cachedRefreshRateMode != RomadditPrefs.REFRESH_SYSTEM &&
+                frameRate > 0f
+            ) {
                 videoRefreshThrottleBlockedCount.incrementAndGet()
                 true
             } else {
@@ -402,16 +488,20 @@ object RomadditRuntime {
             }
 
             val origType = videoTypeField?.get(videoCell)
-            val origIsGif = try {
-                videoIsGifField?.getBoolean(videoCell)
-            } catch (_: Throwable) {
-                null
+            val sentinelUrl = RedgifsParser.buildSentinelUrl(slug)
+            val prefetchMode = RomadditPrefs.cachedRedgifsPrefetch
+            when (prefetchMode) {
+                RomadditPrefs.REDGIFS_PREFETCH_SMART -> {
+                    RedgifsResolver.registerAndPrefetch(slug, origUrl, true, 8)
+                }
+                RomadditPrefs.REDGIFS_PREFETCH_META -> {
+                    RedgifsResolver.registerAndPrefetch(slug, origUrl, true, 6)
+                }
+                else -> {
+                    RedgifsResolver.registerAndPrefetch(slug, origUrl, false, 0)
+                }
             }
-            val origMp4 = videoMp4DetailsField?.get(videoCell)
-            val origSynth = videoMediaSynthesisField?.get(videoCell)
-
-            RedgifsResolver.registerAndPrefetch(slug, origUrl)
-            urlField.set(videoCell, RedgifsParser.buildSentinelUrl(slug))
+            urlField.set(videoCell, sentinelUrl)
             videoIsGifField?.setBoolean(videoCell, false)
             videoMp4DetailsField?.set(videoCell, null)
             videoMediaSynthesisField?.set(videoCell, null)
@@ -419,16 +509,117 @@ object RomadditRuntime {
             if (mp4Enum != null) {
                 videoTypeField?.set(videoCell, mp4Enum)
             }
+            updateVideoPrefetchField(videoCell, sentinelUrl, mp4Enum, prefetchMode)
             Log.i(
                 TAG,
                 "redgifs audio armed: " + slug +
                     " type=" + origType +
-                    " isGif=" + origIsGif +
-                    " hasMp4=" + (origMp4 != null) +
-                    " hasSynth=" + (origSynth != null)
+                    " prefetch=" + prefetchMode
             )
         } catch (t: Throwable) {
             Log.w(TAG, "redgifs arm failed", t)
+        }
+    }
+
+    private fun updateVideoPrefetchField(
+        videoCell: Any,
+        sentinelUrl: String,
+        mp4Enum: Any?,
+        prefetchMode: Int
+    ) {
+        val pfField = videoPrefetchField ?: return
+        try {
+            if (prefetchMode == RomadditPrefs.REDGIFS_PREFETCH_SMART) {
+                val listObj = pfField.get(videoCell) as? Iterable<*>
+                var rewritten = 0
+                if (listObj != null) {
+                    val it = listObj.iterator()
+                    while (it.hasNext()) {
+                        val item = it.next() ?: continue
+                        if (!prefetchItemFieldsChecked) {
+                            ensurePrefetchItemFields(item.javaClass)
+                        }
+                        val uField = prefetchItemUrlsField
+                        val urlsObj = uField?.get(item)
+                        if (urlsObj != null) {
+                            if (!videoUrlsFieldsChecked) {
+                                ensureVideoUrlsFields(urlsObj.javaClass)
+                            }
+                            val leg = videoUrlsLegacyField
+                            if (leg != null) {
+                                leg.set(urlsObj, sentinelUrl)
+                                videoUrlsDashField?.set(urlsObj, null)
+                                videoUrlsMp4sField?.set(urlsObj, null)
+                                videoUrlsLocalField?.set(urlsObj, null)
+                                if (mp4Enum != null) {
+                                    prefetchItemTypeField?.set(item, mp4Enum)
+                                }
+                                rewritten++
+                            }
+                        }
+                    }
+                }
+                if (rewritten > 0) {
+                    redgifsPrefetchRewrittenCount.addAndGet(rewritten)
+                    return
+                }
+            }
+            val emptyObj = emptyPersistentList
+            if (emptyObj != null) {
+                pfField.set(videoCell, emptyObj)
+                redgifsPrefetchClearedCount.incrementAndGet()
+            }
+        } catch (_: Throwable) {
+            try {
+                val emptyObj = emptyPersistentList
+                if (emptyObj != null) {
+                    pfField.set(videoCell, emptyObj)
+                    redgifsPrefetchClearedCount.incrementAndGet()
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun ensurePrefetchItemFields(cls: Class<*>) {
+        prefetchItemFieldsChecked = true
+        try {
+            val fields = cls.declaredFields
+            var i = 0
+            while (i < fields.size) {
+                val f = fields[i]
+                if (!Modifier.isStatic(f.modifiers)) {
+                    val tName = f.type.name
+                    if (tName == "com.reddit.domain.model.VideoUrls") {
+                        f.isAccessible = true
+                        prefetchItemUrlsField = f
+                    } else if (tName == "com.reddit.feeds.model.VideoElement\$Type") {
+                        f.isAccessible = true
+                        prefetchItemTypeField = f
+                    }
+                }
+                i++
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun ensureVideoUrlsFields(cls: Class<*>) {
+        videoUrlsFieldsChecked = true
+        try {
+            val leg = cls.getDeclaredField("legacyUrl")
+            leg.isAccessible = true
+            videoUrlsLegacyField = leg
+            val dash = cls.getDeclaredField("dashUrl")
+            dash.isAccessible = true
+            videoUrlsDashField = dash
+            val mp4s = cls.getDeclaredField("playbackMp4s")
+            mp4s.isAccessible = true
+            videoUrlsMp4sField = mp4s
+            val loc = cls.getDeclaredField("localUri")
+            loc.isAccessible = true
+            videoUrlsLocalField = loc
+        } catch (_: Throwable) {
         }
     }
 
@@ -486,6 +677,27 @@ object RomadditRuntime {
                     i++
                 }
             }
+
+            val pfName = HostSymbols.VIDEO_PREFETCH_FIELD
+            if ((pfName as java.lang.String).length > 0) {
+                try {
+                    val pf = cls.getDeclaredField(pfName)
+                    pf.isAccessible = true
+                    videoPrefetchField = pf
+                } catch (_: Throwable) {
+                }
+            }
+            val emptyClsName = HostSymbols.EMPTY_PERSISTENT_LIST_CLASS
+            val emptyFldName = HostSymbols.EMPTY_PERSISTENT_LIST_FIELD
+            if ((emptyClsName as java.lang.String).length > 0 && (emptyFldName as java.lang.String).length > 0) {
+                try {
+                    val emptyCls = Class.forName(emptyClsName, false, cls.classLoader)
+                    val ef = emptyCls.getDeclaredField(emptyFldName)
+                    ef.isAccessible = true
+                    emptyPersistentList = ef.get(null)
+                } catch (_: Throwable) {
+                }
+            }
         } catch (_: Throwable) {
         }
         videoFieldsChecked.set(true)
@@ -508,14 +720,21 @@ object RomadditRuntime {
                 return dataSpec
             }
             val slug = RedgifsParser.extractSlugFromSentinel(uriStr) ?: return dataSpec
-            val resolved = RedgifsResolver.resolveBlocking(slug, 8000L)
+            val preferSd = shouldPreferSdForPlayback()
+            val resolved = RedgifsResolver.resolveBlocking(slug, 8000L, preferSd)
             val targetUrl: String
             val addHeaders: Boolean
             if (resolved != null) {
                 targetUrl = resolved
                 addHeaders = true
                 redgifsAudioResolvedCount.incrementAndGet()
-                Log.i(TAG, "redgifs audio resolved: " + slug)
+                val isSdSelected = (resolved as java.lang.String).indexOf("-mobile") >= 0
+                if (isSdSelected) {
+                    redgifsSdResolvedCount.incrementAndGet()
+                } else {
+                    redgifsHdResolvedCount.incrementAndGet()
+                }
+                Log.i(TAG, "redgifs audio resolved: " + slug + (if (isSdSelected) " [SD]" else " [HD]"))
             } else {
                 val fallbackMp4 = RedgifsResolver.resolvePlayableFallbackBlocking(slug, 4000L)
                 if (fallbackMp4 != null) {
@@ -770,7 +989,7 @@ object RomadditRuntime {
     @JvmStatic
     fun shouldBypassShortUrl(): Boolean {
         return try {
-            if (RomadditPrefs.cachedCleanShareLinks) {
+            if (RomadditPrefs.cachedBypassShortLinks) {
                 shareLinksCleanedCount.incrementAndGet()
                 true
             } else {
@@ -843,7 +1062,7 @@ object RomadditRuntime {
                 return url
             }
             val slug = RedgifsParser.extractSlugFromSentinel(url) ?: return url
-            val resolved = RedgifsResolver.resolveBlocking(slug, 8000L)
+            val resolved = RedgifsResolver.resolveBlocking(slug, 8000L, shouldPreferSdForDownload())
             resolved ?: RedgifsResolver.resolvePlayableFallbackBlocking(slug, 4000L) ?: url
         } catch (_: Throwable) {
             url
@@ -1002,14 +1221,14 @@ object RomadditRuntime {
     @JvmStatic
     fun shouldHideDrawerSection(headerUiModel: Any?): Boolean {
         return try {
-            if (headerUiModel == null || !RomadditPrefs.cachedHideDrawerPromos) return false
+            if (headerUiModel == null) return false
             var field = drawerHeaderItemField
             if (!drawerHeaderItemFieldChecked.get()) {
                 val fields = headerUiModel.javaClass.declaredFields
                 var i = 0
                 while (i < fields.size) {
                     val f = fields[i]
-                    if (!java.lang.reflect.Modifier.isStatic(f.modifiers) &&
+                    if (!Modifier.isStatic(f.modifiers) &&
                         f.type.name == "com.reddit.screens.drawer.community.HeaderItem"
                     ) {
                         f.isAccessible = true
@@ -1023,8 +1242,15 @@ object RomadditRuntime {
             }
             val value = field?.get(headerUiModel)
             if (value is Enum<*>) {
-                val name = value.name
-                if (name == "REDDIT_PRO" || name == "RESOURCES" || name == "GAMES_ON_REDDIT") {
+                val hide = when (value.name) {
+                    "GAMES_ON_REDDIT" -> RomadditPrefs.cachedHideDrawerGames
+                    "REDDIT_PRO" -> RomadditPrefs.cachedHideDrawerPro
+                    "RESOURCES" -> RomadditPrefs.cachedHideDrawerResources
+                    "RECENTLY_VISITED" -> RomadditPrefs.cachedHideDrawerRecent
+                    "ABOUT" -> RomadditPrefs.cachedHideDrawerAbout
+                    else -> false
+                }
+                if (hide) {
                     drawerPromosHiddenCount.incrementAndGet()
                     return true
                 }
@@ -1038,9 +1264,52 @@ object RomadditRuntime {
     @JvmStatic
     fun statsSummary(): String =
         "Session: ads=${adsBlockedCount.get()}, rec=${recommendedHiddenCount.get()}, " +
-            "clutter=${clutterHiddenCount.get()}, drawerPromos=${drawerPromosHiddenCount.get()}, " +
-            "telemetry=${telemetryBlockedCount.get()}, " +
-            "watermarks=${watermarkStrippedCount.get()}, links=${shareLinksCleanedCount.get()}, " +
-            "attestation=${playIntegrityBypassedCount.get()}, browserLogin=${scriptLoginCount.get()}, " +
-            "redgifsAudio=${redgifsAudioResolvedCount.get()}, fpsThrottle=${videoRefreshThrottleBlockedCount.get()}"
+            "clutter=${clutterHiddenCount.get()}, drawer=${drawerPromosHiddenCount.get()}, " +
+            "telemetry=${telemetryBlockedCount.get()}, watermarks=${watermarkStrippedCount.get()}, " +
+            "links=${shareLinksCleanedCount.get()}, browserLogin=${scriptLoginCount.get()}, " +
+            "redgifs=${redgifsAudioResolvedCount.get()} (HD=${redgifsHdResolvedCount.get()}, SD=${redgifsSdResolvedCount.get()}), " +
+            "prefetch=${redgifsPrefetchRewrittenCount.get()}rw/${redgifsPrefetchClearedCount.get()}clr, " +
+            "fpsThrottle=${videoRefreshThrottleBlockedCount.get()}"
+
+    @JvmStatic
+    fun diagnosticsSummary(isRu: Boolean): String {
+        val metered = isMeteredNetwork()
+        val netLabel = if (isRu) {
+            if (metered) "Мобильная" else "Wi-Fi"
+        } else {
+            if (metered) "Cellular" else "Wi-Fi"
+        }
+        val cacheSize = RedgifsResolver.cachedEntryCount()
+        return if (isRu) {
+            "Сеть: " + netLabel +
+                " | Кэш Redgifs: " + cacheSize + "\n" +
+                "Реклама: " + adsBlockedCount.get() +
+                ", рек.: " + recommendedHiddenCount.get() +
+                ", мусор: " + clutterHiddenCount.get() +
+                ", панель: " + drawerPromosHiddenCount.get() + "\n" +
+                "Телеметрия: " + telemetryBlockedCount.get() +
+                ", водяные знаки: " + watermarkStrippedCount.get() +
+                ", ссылки: " + shareLinksCleanedCount.get() + "\n" +
+                "Redgifs: " + redgifsAudioResolvedCount.get() +
+                " (HD=" + redgifsHdResolvedCount.get() +
+                ", SD=" + redgifsSdResolvedCount.get() + ")" +
+                ", префетч: " + redgifsPrefetchRewrittenCount.get() + "/" + redgifsPrefetchClearedCount.get() +
+                ", Гц: " + videoRefreshThrottleBlockedCount.get()
+        } else {
+            "Network: " + netLabel +
+                " | Redgifs cache: " + cacheSize + "\n" +
+                "Ads: " + adsBlockedCount.get() +
+                ", rec: " + recommendedHiddenCount.get() +
+                ", clutter: " + clutterHiddenCount.get() +
+                ", drawer: " + drawerPromosHiddenCount.get() + "\n" +
+                "Telemetry: " + telemetryBlockedCount.get() +
+                ", watermarks: " + watermarkStrippedCount.get() +
+                ", links: " + shareLinksCleanedCount.get() + "\n" +
+                "Redgifs: " + redgifsAudioResolvedCount.get() +
+                " (HD=" + redgifsHdResolvedCount.get() +
+                ", SD=" + redgifsSdResolvedCount.get() + ")" +
+                ", prefetch: " + redgifsPrefetchRewrittenCount.get() + "/" + redgifsPrefetchClearedCount.get() +
+                ", fpsThrottle: " + videoRefreshThrottleBlockedCount.get()
+        }
+    }
 }

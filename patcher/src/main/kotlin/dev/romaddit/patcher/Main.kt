@@ -47,6 +47,9 @@ fun main(args: Array<String>) {
                 println("  VIDEO_TYPE_FIELD=${symbols.videoTypeField}")
                 println("  VIDEO_MP4_DETAILS_FIELD=${symbols.videoMp4DetailsField}")
                 println("  VIDEO_MEDIA_SYNTHESIS_FIELD=${symbols.videoMediaSynthesisField}")
+                println("  VIDEO_PREFETCH_FIELD=${symbols.videoPrefetchField}")
+                println("  EMPTY_PERSISTENT_LIST_CLASS=${symbols.emptyPersistentListClass}")
+                println("  EMPTY_PERSISTENT_LIST_FIELD=${symbols.emptyPersistentListField}")
                 println("  COMMENT_AD_ERROR_TYPE=${symbols.commentAdErrorType}")
                 println("  COMMENT_AD_WRAPPER_TYPE=${symbols.commentAdWrapperType}")
                 println("  VISIBLE_VISIBILITY=${symbols.visibleVisibilityOwner}->${symbols.visibleVisibilityFieldName}:${symbols.visibleVisibilityFieldType}")
@@ -260,7 +263,7 @@ private fun verifyOutputApk(apk: File) {
         for (f in missingFields.take(20)) println("    MISSING FIELD: $f")
         for (m in missingMethods.take(20)) println("    MISSING METHOD: $m")
         if (romadditCount == 0 || !hasRuntime || runtimeHookRefs == 0 || duplicateCollisions > 0 ||
-            stampedSymbols.size < 15 || missingFields.isNotEmpty() || missingMethods.isNotEmpty()
+            stampedSymbols.size < 18 || missingFields.isNotEmpty() || missingMethods.isNotEmpty()
         ) {
             kotlin.system.exitProcess(3)
         }

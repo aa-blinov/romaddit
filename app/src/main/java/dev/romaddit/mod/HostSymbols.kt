@@ -21,4 +21,7 @@ object HostSymbols {
     @JvmField var VIDEO_TYPE_FIELD: String = "i"
     @JvmField var VIDEO_MP4_DETAILS_FIELD: String = "w"
     @JvmField var VIDEO_MEDIA_SYNTHESIS_FIELD: String = "x"
+    @JvmField var VIDEO_PREFETCH_FIELD: String = "G"
+    @JvmField var EMPTY_PERSISTENT_LIST_CLASS: String = "afi0"
+    @JvmField var EMPTY_PERSISTENT_LIST_FIELD: String = "b"
 }

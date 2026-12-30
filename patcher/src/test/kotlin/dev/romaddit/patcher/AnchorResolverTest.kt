@@ -106,6 +106,9 @@ class AnchorResolverTest {
             videoTypeField = "i",
             videoMp4DetailsField = "m",
             videoMediaSynthesisField = "x",
+            videoPrefetchField = "G",
+            emptyPersistentListClass = "afi0",
+            emptyPersistentListField = "b",
             commentAdErrorType = "Lerr9;",
             commentAdWrapperType = "Lwrap9;",
             visibleVisibilityOwner = "Lpnp0;",
@@ -145,5 +148,8 @@ class AnchorResolverTest {
         assertEquals("i", map["VIDEO_TYPE_FIELD"])
         assertEquals("m", map["VIDEO_MP4_DETAILS_FIELD"])
         assertEquals("x", map["VIDEO_MEDIA_SYNTHESIS_FIELD"])
+        assertEquals("G", map["VIDEO_PREFETCH_FIELD"])
+        assertEquals("afi0", map["EMPTY_PERSISTENT_LIST_CLASS"])
+        assertEquals("b", map["EMPTY_PERSISTENT_LIST_FIELD"])
     }
 }

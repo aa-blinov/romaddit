@@ -17,7 +17,11 @@ class RedgifsDownloadInterceptor : Interceptor {
                 if ((urlStr as java.lang.String).startsWith(RedgifsParser.SENTINEL_PREFIX)) {
                     val slug = RedgifsParser.extractSlugFromSentinel(urlStr)
                     if (slug != null) {
-                        val resolved = RedgifsResolver.resolveBlocking(slug, 8000L)
+                        val resolved = RedgifsResolver.resolveBlocking(
+                            slug,
+                            8000L,
+                            RomadditRuntime.shouldPreferSdForDownload()
+                        )
                         val targetUrl = resolved ?: RedgifsResolver.resolvePlayableFallbackBlocking(slug, 4000L)
                         if (targetUrl != null) {
                             val builder = request.newBuilder().url(targetUrl)

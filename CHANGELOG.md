@@ -5,6 +5,21 @@ All notable changes to Romaddit are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-30
+
+### Added
+- **Smart Redgifs quality & download controls**: Added `Redgifs Quality` (`Auto` Wi-Fi HD / Mobile SD, `SD`, `HD`) and `Redgifs Downloads` (`HD` / `Match Playback`) selectors backed by dual HD+SD caching in `RedgifsResolver` and a cached `ConnectivityManager` check (`2 s` TTL).
+- **Native `VideoElement.G` prefetch rewriting**: Added `Redgifs Prefetch` (`Smart`, `Meta only`, `Off`). `Smart` rewrites Reddit's native prefetch item (`ln60` / `VideoUrls`) to the real Redgifs MP4 stream instead of wasting bandwidth on silent `v.redd.it`, while `Meta only` and `Off` clear `VideoElement.G` to the empty list singleton (`afi0.b`).
+- **3 new dynamically resolved `HostSymbols`** (`15 -> 18`): `VIDEO_PREFETCH_FIELD`, `EMPTY_PERSISTENT_LIST_CLASS`, and `EMPTY_PERSISTENT_LIST_FIELD` resolved dynamically from `VideoElement.<init>`.
+- **Granular customization**: Split side-drawer filtering into 5 independent toggles (`Games on Reddit`, `Reddit Pro`, `Resources`, `Recently Visited`, `About`), decoupled `Bypass /s/ Shortlinks` from `Clean Share Links`, added `Refresh Rate` selector (`Max`, `90 Hz`, `System`) via `DisplayModeSelector.pickModeForTargetHz`, and decoupled `Block Video FPS Downclock`.
+- **Revamped grouped bilingual `SettingsDialog` (EN/RU)**: Added 3 one-tap Quick Presets (`Default`, `Data Saver`, `Max Quality`), 6 grouped sections, orange value chips with native single-choice pickers, `Clear Redgifs Cache`, `Reset to Defaults`, and a live Diagnostics card showing network type, cache count, HD/SD resolution counts, and prefetch counts. Legacy `v0.1.x - v0.2.2` preference keys migrate automatically.
+
+### Verified
+- Android 15 emulator (`romagram_api35`, VPN active):
+  - `Default (Smart)` on `1www`: 6 screens (`13` Redgifs posts), `errors=0`, `armed=28`, `prefetch=28/0` (all native `VideoElement.G` rewritten), `Redgifs=25 (HD=25, SD=0)`, `aac decoder=11`, `fpsThrottle=9`, `cache=12`, zero crashes/timeouts/linkage errors.
+  - `Data Saver` on `1www`: `refresh policy=1 (90Hz)`, `armed prefetch=2 (28)`, `resolved [SD]=4`, `aac decoder=3`, `errors=0`.
+  - Build integrity: `28/28 EXACT_UNIQUE` anchors, `32/32` hooks applied, `18` stamped `HostSymbols`, `classes12.dex` (`52` classes, `144 KiB`), `Cross-DEX collisions: 0`, `Missing host ABI refs: 0/0`.
+
 ## [0.2.2] - 2026-12-30
 
 ### Fixed
